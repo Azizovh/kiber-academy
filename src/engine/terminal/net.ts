@@ -1,6 +1,7 @@
 import { basename, canAccess, getNode, resolvePath, type FsDir } from './fs';
 import { nowMs } from './files';
-import { fail, ok, type CmdCtx, type Command } from './shell';
+import { fail, ok, type CmdCtx, type CmdResult, type Command } from './shell';
+import { ncListen, ncSend, serveLocal } from './serve';
 
 /*
  * A small simulated network, the same in every lab unless the lab adds to it: this machine, a router, a web
@@ -20,7 +21,7 @@ export interface NetHost {
   /** port → service banner, e.g. 22: 'OpenSSH 9.6p1 Debian' */
   ports?: Record<number, string>;
   /** Web pages by path (served on 80/443 when open). */
-  web?: Record<string, string | WebPage>;
+  web?: Record<string, string | WebPage | ((req: HttpRequest) => WebPage)>;
   /** false: the host does not answer ping (firewall), though its ports may still be open. */
   ping?: boolean;
   mx?: string[];
@@ -208,9 +209,12 @@ export const dig: Command = (args, ctx) => {
     if (short) return ok(name ? name + '.' : '');
     return ok(`;; ANSWER SECTION:\n${name ? `${arpa}\t300\tIN\tPTR\t${name}.` : ''}\n\n;; SERVER: ${net(ctx).gateway}#53(${net(ctx).gateway}) (UDP)`);
   }
-  const name = words[0];
+  // dig accepts the record type before or after the name.
+  const TYPES = new Set(['A', 'AAAA', 'MX', 'TXT', 'NS', 'CNAME', 'SOA', 'PTR', 'ANY']);
+  const typeWord = words.find((w) => TYPES.has(w.toUpperCase()));
+  const name = words.find((w) => w !== typeWord);
   if (!name) return fail('Ishlatilishi: dig [+short] NOM [A|MX|TXT|NS]   yoki   dig -x IP');
-  const type = (words[1] ?? 'A').toUpperCase();
+  const type = (typeWord ?? 'A').toUpperCase();
   const answers = lookup(ctx, name, type);
   if (short) return ok(answers.join('\n'));
   const status = resolveHost(ctx, name) ? 'NOERROR' : 'NXDOMAIN';
@@ -262,10 +266,14 @@ export const nc: Command = (args, ctx) => {
   const flags = args.filter((a) => a.startsWith('-')).join('');
   const words = args.filter((a) => !a.startsWith('-'));
   const [target, portSpec] = words;
-  if (flags.includes('l')) return fail("nc: tinglash rejimi (-l) bu simulyatorda yo'q.");
+  if (flags.includes('l')) return ncListen(args, ctx);
   if (!target || !portSpec) return fail('Ishlatilishi: nc -zv HOST PORT   (port oralig\'i: 20-25)');
   const h = resolveHost(ctx, target);
   if (!h) return fail(`nc: getaddrinfo for host "${target}" port ${portSpec}: Name or service not known`);
+  if (h === 'self' && !flags.includes('z')) {
+    const sent = ncSend(ctx, Number(portSpec), flags.includes('v'));
+    if (sent) return sent;
+  }
   const [from, to] = portSpec.split('-').map(Number) as [number, number | undefined];
   const ports = Array.from({ length: Math.min(1024, (to ?? from) - from + 1) }, (_, i) => from + i);
   const open = h === 'self' ? {} : h.ports ?? {};
@@ -288,18 +296,49 @@ export const nc: Command = (args, ctx) => {
 
 const REASONS: Record<number, string> = { 200: 'OK', 301: 'Moved Permanently', 302: 'Found', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 500: 'Internal Server Error' };
 
-function fetchPage(ctx: CmdCtx, url: string): { error: string } | { status: number; headers: Record<string, string>; body: string; host: string } {
-  const m = /^(?:(https?):\/\/)?([^/:?#]+)(?::(\d+))?(\/[^?#]*)?(\?[^#]*)?/.exec(url);
+export interface HttpRequest {
+  method: string;
+  path: string;
+  /** Raw query string without "?" */
+  query: string;
+  /** Header names in lower case. */
+  headers: Record<string, string>;
+  body: string;
+  cookies: Record<string, string>;
+}
+
+interface FetchResult {
+  status: number;
+  headers: Record<string, string>;
+  body: string;
+  host: string;
+  ip: string;
+  port: number;
+}
+
+const NO_REQUEST: HttpRequest = { method: 'GET', path: '/', query: '', headers: {}, body: '', cookies: {} };
+
+function fetchPage(ctx: CmdCtx, url: string, req: Partial<HttpRequest> = {}): { error: string } | FetchResult {
+  const m = /^(?:(https?):\/\/)?([^/:?#]+)(?::(\d+))?(\/[^?#]*)?(?:\?([^#]*))?/.exec(url);
   if (!m) return { error: `curl: (3) URL rejected: Malformed input to a URL function` };
-  const [, scheme = 'http', hostName = '', portStr, path = '/'] = m;
+  const [, scheme = 'http', hostName = '', portStr, path = '/', query = ''] = m;
   const h = resolveHost(ctx, hostName);
   if (!h) return { error: `curl: (6) Could not resolve host: ${hostName}` };
   const port = Number(portStr ?? (scheme === 'https' ? 443 : 80));
-  if (h === 'self' || !h.ports?.[port]) return { error: `curl: (7) Failed to connect to ${hostName} port ${port} after 0 ms: Couldn't connect to server` };
+  const method = req.method ?? 'GET';
+  if (h === 'self') {
+    // A server the learner started here (python3 -m http.server 8000 &).
+    const local = serveLocal(ctx, port, path + (query ? `?${query}` : ''), method === 'HEAD' ? 'HEAD' : method);
+    if (local) return { ...local, host: hostName, ip: '127.0.0.1', port };
+    return { error: `curl: (7) Failed to connect to ${hostName} port ${port} after 0 ms: Couldn't connect to server` };
+  }
+  if (!h.ports?.[port]) return { error: `curl: (7) Failed to connect to ${hostName} port ${port} after 0 ms: Couldn't connect to server` };
+  const server = h.ports[port]!.replace(' ', '/');
   const page = h.web?.[path] ?? h.web?.[path.replace(/\/$/, '') || '/'];
-  if (page === undefined) return { status: 404, headers: { 'Content-Type': 'text/html', Server: h.ports[port]!.split(' ')[0]! }, body: '<html><body><h1>404 Not Found</h1></body></html>', host: hostName };
-  const p: WebPage = typeof page === 'string' ? { body: page } : page;
-  return { status: p.status ?? 200, headers: { 'Content-Type': 'text/html', Server: h.ports[port]!.replace(' ', '/'), ...p.headers }, body: p.body, host: hostName };
+  if (page === undefined) return { status: 404, headers: { 'Content-Type': 'text/html', Server: server.split('/')[0]! }, body: '<html><body><h1>404 Not Found</h1></body></html>', host: hostName, ip: h.ip, port };
+  const full: HttpRequest = { ...NO_REQUEST, ...req, method, path, query };
+  const p: WebPage = typeof page === 'string' ? { body: page } : typeof page === 'function' ? page(full) : page;
+  return { status: p.status ?? 200, headers: { 'Content-Type': 'text/html', Server: server, ...p.headers }, body: p.body, host: hostName, ip: h.ip, port };
 }
 
 function writeOutput(ctx: CmdCtx, path: string, text: string): string | null {
@@ -311,38 +350,130 @@ function writeOutput(ctx: CmdCtx, path: string, text: string): string | null {
   return null;
 }
 
+/** -b accepts "a=1; b=2" or a cookie-jar file written by -c. */
+function readCookies(ctx: CmdCtx, spec: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (spec.includes('=')) {
+    for (const part of spec.split(';')) {
+      const [k, ...v] = part.trim().split('=');
+      if (k) out[k] = v.join('=');
+    }
+    return out;
+  }
+  const node = getNode(ctx.state.root, resolvePath(ctx.state.cwd, spec, ctx.state.home));
+  if (!node || node.type !== 'file') return out;
+  for (const line of node.content.split('\n')) {
+    const cols = line.replace(/^#HttpOnly_/, '').split('\t');
+    if (line.startsWith('# ') || line === '#' || cols.length < 7) continue;
+    out[cols[5]!] = cols[6]!;
+  }
+  return out;
+}
+
+/** -c FILE: the cookies the server set, in the Netscape format curl writes. */
+function cookieJar(host: string, setCookie: string | undefined, previous: Record<string, string>): string {
+  const lines = ['# Netscape HTTP Cookie File', '# https://curl.se/docs/http-cookies.html', '# This file was generated by libcurl! Edit at your own risk.', ''];
+  const jar: Record<string, { value: string; httpOnly: boolean }> = {};
+  for (const [k, v] of Object.entries(previous)) jar[k] = { value: v, httpOnly: false };
+  if (setCookie) {
+    const [pair, ...attrs] = setCookie.split(';');
+    const [k, ...v] = pair!.trim().split('=');
+    if (k) jar[k] = { value: v.join('='), httpOnly: attrs.some((a) => a.trim().toLowerCase() === 'httponly') };
+  }
+  for (const [k, c] of Object.entries(jar)) lines.push(`${c.httpOnly ? '#HttpOnly_' : ''}${host}\tFALSE\t/\tFALSE\t0\t${k}\t${c.value}`);
+  return lines.join('\n') + '\n';
+}
+
+const utf8ToBase64 = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+
 export const curl: Command = (args, ctx) => {
   let include = false;
   let headOnly = false;
   let follow = false;
+  let verbose = false;
+  let silent = false;
   let output: string | null = null;
   let url: string | undefined;
+  let method: string | undefined;
+  const data: string[] = [];
+  const headers: Record<string, string> = {};
+  let cookies: Record<string, string> = {};
+  let jarFile: string | null = null;
+  let user: string | null = null;
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
-    if (a === '-o') output = args[++i] ?? null;
-    else if (a === '-O') output = '';
-    else if (a === '-H' || a === '-X' || a === '-d' || a === '-A' || a === '--data' || a === '--header' || a === '-u') i++;
+    if (a === '-o' || a === '--output') output = args[++i] ?? null;
+    else if (a === '-O' || a === '--remote-name') output = '';
+    else if (a === '-X' || a === '--request') method = (args[++i] ?? 'GET').toUpperCase();
+    else if (a === '-d' || a === '--data' || a === '--data-raw' || a === '--data-urlencode') data.push(args[++i] ?? '');
+    else if (a === '-H' || a === '--header') {
+      const [k, ...v] = (args[++i] ?? '').split(':');
+      if (k) headers[k.trim().toLowerCase()] = v.join(':').trim();
+    } else if (a === '-A' || a === '--user-agent') headers['user-agent'] = args[++i] ?? '';
+    else if (a === '-b' || a === '--cookie') cookies = { ...cookies, ...readCookies(ctx, args[++i] ?? '') };
+    else if (a === '-c' || a === '--cookie-jar') jarFile = args[++i] ?? null;
+    else if (a === '-u' || a === '--user') user = args[++i] ?? '';
+    else if (a === '--include') include = true;
+    else if (a === '--head') headOnly = true;
+    else if (a === '--location') follow = true;
+    else if (a === '--verbose') verbose = true;
+    else if (a === '--silent') silent = true;
     else if (/^-[a-zA-Z]+$/.test(a)) {
       if (a.includes('i')) include = true;
       if (a.includes('I')) headOnly = true;
       if (a.includes('L')) follow = true;
+      if (a.includes('v')) verbose = true;
+      if (a.includes('s')) silent = true;
     } else if (!a.startsWith('-')) url = a;
   }
-  if (!url) return fail("curl: try 'curl --help' for more information\n(Ishlatilishi: curl [-i] [-I] [-L] [-o fayl] URL)", 2);
-  let res = fetchPage(ctx, url);
+  if (!url) return fail("curl: try 'curl --help' or 'curl --manual' for more info\n(Ishlatilishi: curl [-i] [-I] [-L] [-X METOD] [-d MA'LUMOT] [-H 'Sarlavha: qiymat'] [-b cookie] [-c fayl] [-o fayl] URL)", 2);
+  const body = data.join('&');
+  const verb = method ?? (headOnly ? 'HEAD' : body ? 'POST' : 'GET');
+  if (body && !headers['content-type']) headers['content-type'] = 'application/x-www-form-urlencoded';
+  if (user !== null) headers.authorization = `Basic ${utf8ToBase64(user)}`;
+  const req: Partial<HttpRequest> = { method: verb, headers, body, cookies };
+  let res = fetchPage(ctx, url, req);
+  let current = url;
   for (let hop = 0; follow && hop < 5 && !('error' in res) && res.status >= 300 && res.status < 400 && res.headers.Location; hop++) {
-    res = fetchPage(ctx, res.headers.Location);
+    current = res.headers.Location;
+    // After a redirect a POST becomes a GET, as curl does for 301/302.
+    res = fetchPage(ctx, current, { ...req, method: verb === 'POST' ? 'GET' : verb, body: '' });
   }
   if ('error' in res) return fail(res.error, 6);
-  const head = [`HTTP/1.1 ${res.status} ${REASONS[res.status] ?? ''}`.trim(), ...Object.entries(res.headers).map(([k, v]) => `${k}: ${v}`)].join('\n');
-  if (headOnly) return ok(head);
+  const statusLine = `HTTP/1.1 ${res.status} ${REASONS[res.status] ?? ''}`.trim();
+  const head = [statusLine, ...Object.entries(res.headers).map(([k, v]) => `${k}: ${v}`)].join('\n');
+  if (jarFile) {
+    const problem = writeOutput(ctx, jarFile, cookieJar(res.host, res.headers['Set-Cookie'], cookies));
+    if (problem) return fail(`curl: (23) Failed to save cookies in ${jarFile}`);
+  }
+  // -v writes the conversation to stderr: > what curl sent, < what came back.
+  let err: string | undefined;
+  if (verbose) {
+    const sent = [
+      `*   Trying ${res.ip}:${res.port}...`,
+      `* Connected to ${res.host} (${res.ip}) port ${res.port}`,
+      `> ${verb} ${current.replace(/^https?:\/\/[^/]+/, '') || '/'} HTTP/1.1`,
+      `> Host: ${res.host}`,
+      `> User-Agent: ${headers['user-agent'] ?? 'curl/8.5.0'}`,
+      '> Accept: */*',
+      ...Object.entries(headers).filter(([k]) => k !== 'user-agent').map(([k, v]) => `> ${k.replace(/(^|-)([a-z])/g, (_m, d: string, c: string) => d + c.toUpperCase())}: ${v}`),
+      ...(Object.keys(cookies).length ? [`> Cookie: ${Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join('; ')}`] : []),
+      ...(body ? [`> Content-Length: ${body.length}`] : []),
+      '>',
+      ...head.split('\n').map((l) => `< ${l}`),
+      '<',
+    ];
+    err = sent.join('\n');
+  }
+  const withErr = (r: CmdResult): CmdResult => (err ? { ...r, err: r.err ? `${err}\n${r.err}` : err } : r);
+  if (headOnly) return withErr(ok(head));
   if (output !== null) {
     const name = output || basename(url.replace(/[?#].*$/, '')) || 'index.html';
     const problem = writeOutput(ctx, name, res.body + '\n');
     if (problem) return fail(`curl: (23) Failure writing output to destination: ${problem}`);
-    return ok(`  % Total    % Received\n100  ${String(res.body.length).padStart(5)}  100  ${String(res.body.length).padStart(5)}    (${name} ga saqlandi)`);
+    return withErr(ok(silent ? '' : `  % Total    % Received\n100  ${String(res.body.length).padStart(5)}  100  ${String(res.body.length).padStart(5)}    (${name} ga saqlandi)`));
   }
-  return ok(include ? `${head}\n\n${res.body}` : res.body);
+  return withErr(ok(include ? `${head}\n\n${res.body}` : res.body));
 };
 
 export const wget: Command = (args, ctx) => {
@@ -360,7 +491,7 @@ export const wget: Command = (args, ctx) => {
   if ('error' in res) return fail(res.error.replace(/^curl: \(\d+\) /, 'wget: '), 4);
   if (res.status >= 400) return fail(`--2026-11-18--  ${url}\nHTTP request sent, awaiting response... ${res.status} ${REASONS[res.status] ?? ''}\nERROR ${res.status}: ${REASONS[res.status] ?? ''}.`, 8);
   if (output === '-') return ok(res.body);
-  const name = output ?? (basename(url.replace(/[?#].*$/, '').replace(/\/$/, '')) || 'index.html').replace(/^[^.]*\.(lab|com)$/, 'index.html');
+  const name = output ?? (basename(url.replace(/[?#].*$/, '').replace(/\/$/, '')) || 'index.html').replace(/^[^.]*\.(lab|com)$/, 'index.html').replace(/^(localhost|127\.0\.0\.1)(:\d+)?$/, 'index.html');
   const problem = writeOutput(ctx, name, res.body + '\n');
   if (problem) return fail(`wget: ${problem}`);
   return ok(quiet ? '' : `--2026-11-18--  ${url}\nResolving ${res.host}... connected.\nHTTP request sent, awaiting response... 200 OK\nLength: ${res.body.length}\nSaving to: '${name}'\n\n'${name}' saved [${res.body.length}/${res.body.length}]`);

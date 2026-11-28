@@ -527,3 +527,27 @@ export const dpkg: Command = (args, ctx) => {
 export const mousepad: Command = () =>
   fail("(mousepad:4242): Gtk-WARNING **: cannot open display: \n(mousepad — Kali ish stolidagi grafik matn muharriri; terminalda ochilmaydi. Terminalda: nano FAYL)");
 
+
+/** seq [-s SEP] [-w] [FIRST [INCREMENT]] LAST */
+export const seq: Command = (args) => {
+  let sep = '\n';
+  let width = false;
+  const nums: number[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (a === '-s') sep = args[++i] ?? sep;
+    else if (a === '-w') width = true;
+    else if (/^-?\d+(\.\d+)?$/.test(a)) nums.push(Number(a));
+    else return fail(`seq: invalid floating point argument: '${a}'\nTry 'seq --help' for more information.`);
+  }
+  if (!nums.length || nums.length > 3) return fail("seq: missing operand\nTry 'seq --help' for more information.");
+  const [first, step, last] = nums.length === 1 ? [1, 1, nums[0]!] : nums.length === 2 ? [nums[0]!, 1, nums[1]!] : [nums[0]!, nums[1]!, nums[2]!];
+  if (step === 0) return fail("seq: invalid Zero increment value: '0'");
+  const out: string[] = [];
+  for (let n = first; step > 0 ? n <= last : n >= last; n += step) {
+    out.push(String(n));
+    if (out.length > 100_000) break;
+  }
+  const w = Math.max(...out.map((s) => s.length));
+  return ok((width ? out.map((s) => s.padStart(w, '0')) : out).join(sep));
+};

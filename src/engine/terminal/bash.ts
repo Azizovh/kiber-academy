@@ -698,6 +698,10 @@ function getVar(ctx: Ctx, name: string): string | undefined {
       return st.user;
     case 'PWD':
       return st.cwd;
+    case 'PATH':
+    case 'SHELL':
+      // What env prints; a learner may still set their own value.
+      if (st.vars[name] === undefined) return name === 'PATH' ? '/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin' : '/bin/bash';
   }
   for (let i = ctx.locals.length - 1; i >= 0; i--) if (ctx.locals[i]!.has(name)) return ctx.locals[i]!.get(name);
   return st.vars[name];
@@ -1209,7 +1213,14 @@ function aoText(ao: AndOr): string {
 function execBackground(ao: AndOr, ctx: Ctx, io: Io): Maybe<Res> {
   const kept: string[] = [];
   const sink = lineSink(kept);
+  // Servers started this way (nc -l, python3 -m http.server) register themselves; nc -l > file needs the file.
+  const head = ao.first.cmds[0];
+  const outRedir = head?.k === 'simple' ? head.redirs.find((r) => (r.op === '>' || r.op === '>>') && r.fd === 1 && r.target) : undefined;
+  const st = ctx.host.state;
+  const before = st.background;
+  st.background = { outFile: outRedir?.target ? resolvePath(st.cwd, wordText(outRedir.target), st.home) : undefined };
   return andThen(execAndOr(ao, { ...ctx, captured: true }, { ...sink, clear: () => undefined }), () => {
+    st.background = before;
     const first = ao.first.cmds[0];
     const argv = first?.k === 'simple' ? first.words.map(wordText) : [];
     io.out(addJob({ state: ctx.host.state }, aoText(ao), kept.filter(Boolean).join('\n'), runsUntilStopped(argv)));

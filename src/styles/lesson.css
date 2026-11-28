@@ -634,3 +634,86 @@
   color: #b5c3d4;
   white-space: pre;
 }
+
+/* nano, vim and less take over the terminal (TerminalScreen). */
+.term-screen {
+  display: flex;
+  flex-direction: column;
+  height: var(--term-h, 420px);
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  color: #d3e0ee;
+}
+
+.term-win.fill .term-screen {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.screen-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 12px;
+  background: #d3e0ee;
+  color: #0b111a;
+}
+
+.screen-text {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 10px 14px;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: auto;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.55;
+  white-space: pre;
+}
+
+.screen-text.normal {
+  caret-color: #35d6a4;
+}
+
+.screen-status {
+  display: flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 2px 12px;
+  color: #b5c3d4;
+  white-space: pre-wrap;
+}
+
+.nano .screen-status {
+  justify-content: center;
+}
+
+.screen-cmd {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #d3e0ee;
+  font: inherit;
+}
+
+.screen-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  padding: 4px 12px 8px;
+  color: #b5c3d4;
+}
+
+.screen-keys b {
+  padding: 0 3px;
+  background: #d3e0ee;
+  color: #0b111a;
+  font-weight: 600;
+}

@@ -8,6 +8,7 @@
 
 import { fail, ok, type CmdCtx, type Command } from './shell';
 import { nowMs, writeFile } from './files';
+import { stopServer } from './serve';
 
 const LONG = new Set(['nc', 'ncat', 'watch', 'yes', 'top', 'htop', 'tcpdump', 'tail']);
 
@@ -80,6 +81,7 @@ export function killJob(ctx: CmdCtx, spec: string) {
   if (!job) return fail(`bash: kill: ${spec}: no such job`);
   const sign = mark(ctx, job.id);
   ctx.state.jobs = ctx.state.jobs.filter((j) => j !== job);
+  stopServer(ctx.state, job.pid);
   return ok(job.running ? `[${job.id}]${sign}  Terminated              ${job.cmd}` : '');
 }
 

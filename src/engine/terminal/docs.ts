@@ -162,7 +162,30 @@ export const DOCS: CommandDoc[] = [
     ['-s', "Ketma-ket bo'sh qatorlarni bittaga qisqartiradi.", 'cat -s fayl.txt'],
     ['-E', "Har qator oxiriga $ qo'yadi (ko'rinmas bo'sh joylarni topish uchun).", 'cat -E config.txt'],
   ], [['cat a.txt b.txt > ikkalasi.txt', 'Ikki faylni bittaga birlashtirish']]),
-  d('less', 'matn', "Uzun faylni sahifalab o'qish. Simulyatorda cat kabi butun faylni chiqaradi.", 'less FAYL', [], [['less /var/log/syslog', "Haqiqiy tizimda: bo'sh joy — keyingi sahifa, q — chiqish, /so'z — qidirish"]]),
+  d('less', 'matn', "Uzun faylni sahifalab o'qish (pager): fayl butun ekranda ochiladi, siz uni varaqlaysiz. Quvur ichida yoki natija faylga yo'naltirilsa, cat kabi hammasini chiqaradi.", 'less FAYL   yoki   BUYRUQ | less', [
+    ['Space', "Keyingi sahifa (f yoki PageDown ham).", 'less /var/log/syslog'],
+    ['b', 'Oldingi sahifa.', 'less /var/log/syslog'],
+    ['j / k', 'Bir qator pastga / yuqoriga (strelkalar ham).', 'less fayl.txt'],
+    ['g / G', 'Fayl boshiga / oxiriga.', 'less fayl.txt'],
+    ["/so'z", "So'zni qidiradi; n — keyingi topilgan joy.", 'less /var/log/auth.log'],
+    ['q', 'Chiqish.', 'less fayl.txt'],
+  ], [['less /var/log/syslog', 'Katta logni sahifalab o\'qish'], ['ps aux | less', "Uzun natijani varaqlash (bu yerda quvurdan keyin less cat kabi ishlaydi)"]]),
+  d('nano', 'matn', "Oddiy matn muharriri: yozasiz, Ctrl+O bilan saqlaysiz, Ctrl+X bilan chiqasiz. Pastki qatorda tugmalar ko'rinib turadi (^ — Ctrl).", 'nano FAYL', [
+    ['Ctrl+O', "Saqlash (Write Out). Faylga yozish ruxsati bo'lmasa: Permission denied.", 'nano eslatma.txt'],
+    ['Ctrl+X', "Chiqish. O'zgarish saqlanmagan bo'lsa so'raydi: Y — saqlab chiqish, N — saqlamay.", 'nano eslatma.txt'],
+    ['Ctrl+K', 'Joriy qatorni kesib oladi.', 'nano ro\'yxat.txt'],
+    ['Ctrl+U', 'Kesilgan qatorni kursor turgan joyga qo\'yadi.', 'nano ro\'yxat.txt'],
+    ['Ctrl+G', 'Yordam.', 'nano fayl.txt'],
+  ], [['nano ~/.bashrc', "Sozlama faylini tahrirlash"], ['sudo nano /etc/hosts', 'Tizim faylini root sifatida tahrirlash']], "Haqiqiy nano'da Ctrl+W qidiradi; brauzerda Ctrl+W varaqni yopadi, shuning uchun bu yerda u yo'q."),
+  d('vim', 'matn', "Kuchli, lekin boshqacha ishlaydigan muharrir: oddiy (normal) rejimda tugmalar buyruq, i bosilgach yozish (insert) rejimi, Esc bilan qaytasiz, : bilan buyruq yozasiz. vi — xuddi shu.", 'vim FAYL', [
+    ['i', "Yozish rejimiga o'tish (a — belgidan keyin, o — yangi qator, A — qator oxiri).", 'vim fayl.txt'],
+    ['Esc', 'Oddiy rejimga qaytish.', 'vim fayl.txt'],
+    [':w', 'Saqlash.', 'vim fayl.txt'],
+    [':wq', 'Saqlab chiqish (:x ham).', 'vim fayl.txt'],
+    [':q!', 'Saqlamay chiqish.', 'vim fayl.txt'],
+    ['dd', "Oddiy rejimda: joriy qatorni o'chirish (x — bitta belgi).", 'vim fayl.txt'],
+    ['gg / G', 'Fayl boshiga / oxiriga.', 'vim fayl.txt'],
+  ], [['vim /etc/ssh/sshd_config', 'Serverda eng ko\'p uchraydigan muharrir'], ['vi skript.sh', 'vi — vim bilan bir xil']], "Birinchi marta vim'dan chiqolmay qolish — mashhur hazil. Eslab qoling: Esc, keyin :q! (saqlamay) yoki :wq (saqlab)."),
   d('nl', 'matn', 'Qatorlarni raqamlab chiqaradi (bo\'sh qatorlarni o\'tkazib).', 'nl FAYL', [], [['nl skript.sh', 'Kod qatorlari raqamlari bilan']]),
   d('head', 'matn', 'Faylning boshidagi qatorlar (odatda 10 ta).', 'head [-n N] [-c N] [FAYL]', [
     ['-n N', 'Boshidagi N ta qator.', 'head -n 5 /etc/passwd'],
@@ -277,6 +300,9 @@ export const DOCS: CommandDoc[] = [
     ['u+x', "Belgili: egasiga (u) bajarishni (x) qo'shish. g — guruh, o — boshqalar, a — hamma.", 'chmod u+x skript.sh'],
     ['o-w', 'Boshqalardan yozish huquqini olish.', 'chmod o-w fayl'],
     ['u-s', "SUID bitini olib tashlash.", 'sudo chmod u-s /usr/local/bin/dastur'],
+    ['4755', "SUID (4000) + 755: dastur egasining huquqi bilan ishlaydi (ls -l da rws). Root'niki bo'lsa — xavfli.", 'sudo chmod 4755 /usr/local/bin/dastur'],
+    ['2755', "SGID (2000): katalogda yangi fayllar katalog guruhini oladi (ls -l da rws guruh o'rnida).", 'sudo chmod 2775 /srv/jamoa'],
+    ['+t', "Sticky bit (1000): katalogdagi faylni faqat egasi o'chira oladi — /tmp shunday (drwxrwxrwt). Raqamda: 1777.", 'sudo chmod +t /srv/umumiy'],
   ], [['chmod -R 750 /srv/app', "Butun katalogga (simulyatorda -R e'tiborsiz qoldiriladi)"]]),
   d('chown', 'ruxsat', "Fayl egasini o'zgartiradi (faqat root).", 'sudo chown EGA[:GURUH] FAYL', [], [['sudo chown www-data /var/www/index.html', 'Veb-server foydalanuvchisiga berish']]),
   d('sudo', 'ruxsat', 'Buyruqni root (administrator) nomidan bajaradi.', 'sudo BUYRUQ', [['-l', 'Sizga sudo orqali nima ruxsat etilganini ko\'rsatadi.', 'sudo -l']], [['sudo cat /etc/shadow', "Oddiy foydalanuvchi o'qiy olmaydigan fayl"]], "Simulyatorda parol so'ralmaydi va root sessiyasiga (sudo su) o'tilmaydi."),
@@ -323,7 +349,8 @@ export const DOCS: CommandDoc[] = [
     ['FAYL', "Fayldagi vazifalarni o'rnatadi.", 'crontab mycron'],
     ['-r', "Barcha vazifalarni o'chiradi.", 'crontab -r'],
     ['-u NOM', 'Boshqa foydalanuvchiniki (root).', 'sudo crontab -u www-data -l'],
-  ], [["echo '0 3 * * * /home/talaba/zaxira.sh' > mycron", "Format: daqiqa soat kun oy hafta_kuni buyruq — bu yerda har kuni 03:00 da"]], "crontab -e (muharrir) simulyatorda yo'q. Tizim vazifalari /etc/crontab va /etc/cron.d/ da."),
+    ['-e', "Vazifalarni nano'da tahrirlash; saqlab chiqqaningizda (Ctrl+O, Ctrl+X) tekshiriladi va o'rnatiladi.", 'crontab -e'],
+  ], [["echo '0 3 * * * /home/talaba/zaxira.sh' > mycron", "Format: daqiqa soat kun oy hafta_kuni buyruq — bu yerda har kuni 03:00 da"]], "Tizim vazifalari /etc/crontab va /etc/cron.d/ da — ularda foydalanuvchi ustuni ham bor."),
 
   // ── users
   d('whoami', 'foydalanuvchi', 'Joriy foydalanuvchi nomi.', 'whoami', [], [['sudo whoami', 'root']]),
@@ -367,7 +394,11 @@ export const DOCS: CommandDoc[] = [
   d('nc', 'tarmoq', 'netcat: portga ulanish yoki port ochiqligini tekshirish.', 'nc -zv HOST PORT[-PORT]  |  nc HOST PORT', [
     ['-z', "Ma'lumot yubormasdan faqat ochiqligini tekshiradi.", 'nc -z srv.lab 22'],
     ['-v', 'Batafsil: har port natijasi.', 'nc -zv srv.lab 20-25'],
-  ], [['nc srv.lab 22', "Xizmat o'zi haqida aytgan qator (banner): SSH versiyasi"]], 'Faqat o\'z laboratoriyangiz yoki ruxsat berilgan tizimlarda.'),
+    ['-l', "Tinglash (listen) rejimi: portni ochib, ulanishni kutadi. Simulyatorda fonda ishga tushiring (oxiriga &).", 'nc -lvnp 4444 > qabul.txt &'],
+    ['-p PORT', '-l bilan: qaysi portda tinglash.', 'nc -lvp 4444 &'],
+    ['-n', "Nomlarni DNS orqali so'ramaydi — faqat IP manzillar.", 'nc -lvnp 4444 &'],
+    ['< FAYL', "Faylni ulanish orqali yuboradi (qabul qiluvchi tomonda nc -l > fayl).", 'nc 127.0.0.1 4444 < hisobot.txt'],
+  ], [['nc srv.lab 22', "Xizmat o'zi haqida aytgan qator (banner): SSH versiyasi"], ['nc -lvnp 4444 > qabul.txt &   keyin   nc 127.0.0.1 4444 < sir.txt', "Fayl uzatish: bir tomonda tinglovchi, ikkinchisida yuboruvchi"]], 'Faqat o\'z laboratoriyangiz yoki ruxsat berilgan tizimlarda. Tinglovchi bitta ulanishni qabul qilib, keyin yopiladi.'),
   d('nmap', 'tarmoq', 'Tarmoqdagi hostlar va ochiq portlarni aniqlaydi (faqat ruxsat berilgan tarmoqda!).', 'nmap [-sn] [-sV] [-p PORTLAR] NISHON', [
     ['-sn', "Faqat qaysi hostlar tirikligini (portlarsiz).", 'nmap -sn 10.10.10.0/24'],
     ['-sV', "Ochiq portlardagi dastur va versiyani aniqlaydi.", 'nmap -sV srv.lab'],
@@ -535,7 +566,13 @@ export const DOCS: CommandDoc[] = [
     ['-o FAYL', "Javobni faylga saqlaydi.", 'curl -o sahifa.html http://srv.lab/'],
     ['-X METOD', 'HTTP metodi: GET, POST, DELETE, OPTIONS...', 'curl -i -X OPTIONS http://srv.lab/'],
     ['-H SARLAVHA', "So'rovga sarlavha qo'shadi (bir nechta -H mumkin).", 'curl -H "Accept: application/json" http://srv.lab/api/status'],
-  ], [['curl -s http://srv.lab/api/status | jq .', "API javobini chiroyli ko'rish"]]),
+    ["-d MA'LUMOT", "So'rov tanasi (forma ma'lumoti); metod avtomatik POST bo'ladi. Bir nechta -d & bilan qo'shiladi.", "curl -d 'user=talaba&pass=lab123' http://app.lab/login"],
+    ['-b COOKIE', "Cookie yuboradi: 'nom=qiymat' yoki -c bilan saqlangan fayl.", 'curl -b cookies.txt http://app.lab/profil'],
+    ['-c FAYL', "Server bergan cookie'larni faylga saqlaydi (Netscape formati) — keyingi so'rovda -b bilan ishlatiladi.", 'curl -c cookies.txt -d user=talaba http://app.lab/login'],
+    ['-v', "Batafsil: yuborilgan (>) va qaytgan (<) sarlavhalar. stderr'ga chiqadi.", 'curl -v http://srv.lab/'],
+    ['-u LOGIN:PAROL', "Basic autentifikatsiya: Authorization sarlavhasini o'zi yasaydi (Base64 — shifr emas!).", 'curl -u admin:parol http://srv.lab/admin/'],
+    ['-A AGENT', "User-Agent sarlavhasini almashtiradi.", "curl -A 'Mozilla/5.0' http://srv.lab/"],
+  ], [['curl -s http://srv.lab/api/status | jq .', "API javobini chiroyli ko'rish"], ['curl -c j.txt -d user=talaba -d pass=lab123 http://app.lab/login && curl -b j.txt http://app.lab/profil', "Kirish va sessiya cookie'si bilan himoyalangan sahifani ochish"]]),
   d('wget', 'tarmoq', 'Faylni yuklab oladi.', 'wget [-q] [-O FAYL] URL', [
     ['-O FAYL', 'Shu nom bilan saqlaydi (-O - ekranga).', 'wget -O r.txt http://srv.lab/robots.txt'],
     ['-q', 'Jim rejim.', 'wget -q http://srv.lab/robots.txt'],
@@ -587,6 +624,17 @@ export const DOCS: CommandDoc[] = [
     ['-n', 'Oxirida yangi qator qo\'ymaydi.', 'echo -n salom'],
   ], [['echo "salom" > fayl.txt', 'Faylga yozish (eski mazmun o\'chadi)'], ['echo "yana" >> fayl.txt', "Oxiriga qo'shish"]]),
   d('bash', 'skript', 'Skriptni bajaradi.', 'bash SKRIPT [ARGUMENTLAR]   yoki   ./SKRIPT', [], [['bash skript.sh', "Bajarish ruxsati shart emas"], ['./skript.sh', 'chmod +x kerak']], "Skriptda: o'zgaruvchilar, $1..$9, $@, $#, $?, if/elif/else, for (ro'yxat va ((i=0; i<5; i++))), while/until, break/continue, funksiyalar (local, return), read, [ ] va [[ ]], $(...), $((...)), ${x:-standart}, ${f%.log}; yo'naltirish > >> < 2> 2>&1 &>. case ... esac va heredoc (<<) hali yo'q."),
+  d('read', 'skript', "Klaviaturadan (yoki fayldan) bir qator o'qib, o'zgaruvchiga yozadi.", 'read [-p SAVOL] [-r] NOM...', [
+    ['-p SAVOL', "Avval savolni chiqaradi, keyin javobni kutadi.", "read -p 'Ismingiz: ' ism"],
+    ['-r', "Teskari chiziqni (\\) maxsus belgi deb hisoblamaydi — fayldan o'qishda doim qo'shing.", 'while read -r qator; do echo "$qator"; done < fayl.txt'],
+  ], [["read -p 'Port: ' port; echo \"Tanlandi: $port\"", "Foydalanuvchidan qiymat so'rash"], ['read a b', "Bir nechta nom: birinchi so'z a ga, qolgani b ga"]]),
+  d('test', 'skript', "Shartni tekshiradi; [ ... ] — xuddi shu buyruqning boshqa yozilishi. if, while va && || bilan ishlatiladi.", '[ SHART ]   yoki   test SHART   yoki   [[ SHART ]]', [
+    ['-f FAYL', 'Oddiy fayl mavjud.', '[ -f /etc/passwd ] && echo bor'],
+    ['-d KATALOG', 'Katalog mavjud.', '[ -d ~/zaxira ] || mkdir ~/zaxira'],
+    ['-z MATN', "Matn bo'sh (-n — bo'sh emas).", '[ -z "$1" ] && echo "Argument bering"'],
+    ['-eq / -ne / -gt / -lt', 'Sonlarni solishtirish.', '[ "$#" -lt 1 ]'],
+    ['= / !=', 'Matnlarni solishtirish.', '[ "$USER" = root ]'],
+  ], [['if [ -r /etc/shadow ]; then echo "o\'qish mumkin"; fi', "Fayl o'qilishini tekshirish"]], "Qavslar ichida bo'sh joy shart: [ -f x ] to'g'ri, [-f x] xato. O'zgaruvchini qo'shtirnoqqa oling: \"$1\"."),
   // ── v1.26: the course plan's Linux lessons
   d('printf', 'matn', "Matnni formatlab chiqaradi — echo'dan aniqroq: o'rinlar, kenglik, sonlar.", 'printf FORMAT [QIYMATLAR...]', [
     ['%s', "Matn o'rni.", "printf '%s\\n' salom"],
@@ -595,6 +643,10 @@ export const DOCS: CommandDoc[] = [
     ['%.2f', 'Kasr son, 2 xona.', "printf '%.2f\\n' 3.14159"],
     ['\\n \\t', 'Yangi qator, tab — printf o\'zi qator qo\'shmaydi.', "printf 'a\\tb\\n'"],
   ], [["printf '%s:%s\\n' root 0 talaba 1000", 'Format qiymatlar tugaguncha takrorlanadi']]),
+  d('seq', 'skript', 'Sonlar ketma-ketligini chiqaradi — for sikllari uchun qulay.', 'seq [-s AJRATGICH] [-w] [BOSHI [QADAM]] OXIRI', [
+    ['-s AJRATGICH', "Sonlar orasiga yangi qator o'rniga shu belgi.", "seq -s ' ' 1 5"],
+    ['-w', "Hammasini bir xil kenglikda, oldiga 0 qo'shib.", 'seq -w 1 10'],
+  ], [['seq 5', '1 dan 5 gacha'], ['seq 0 5 20', "0, 5, 10, 15, 20 — o'rtadagi son qadam"], ['for i in $(seq 1 3); do echo "10.10.10.$i"; done', 'Manzillar ro\'yxati']]),
   d('locate', 'fayl', 'Fayl nomini tez topadi — tayyor baza (updatedb) bo\'yicha qidiradi.', 'locate [-i] [-c] NAQSH', [
     ['-i', 'Katta-kichik harfni farqlamaydi.', 'locate -i readme'],
     ['-c', 'Faqat sonini chiqaradi.', 'locate -c .conf'],

@@ -3,10 +3,13 @@
 import { pythonReady, pythonVersion, runPython } from '../runtime/python';
 import { fail, ok, type AsyncCommand, type Command, type CmdResult } from './shell';
 import { nodeAt } from './toolio';
+import { httpServer } from './serve';
 
 const result = (r: { out: string; err: string; code: number }): CmdResult => ({ out: r.out, ...(r.err ? { err: r.err } : {}), code: r.code });
 
 export const python3: AsyncCommand = (args, ctx) => {
+  // The simulator's own small web server: works in every lab, Python runtime or not.
+  if (args[0] === '-m' && args[1] === 'http.server') return httpServer(args.slice(2), ctx);
   if (!pythonReady()) return fail('python3: Python hali yuklanmagan — bu lab Python bilan ishlamaydi yoki sahifani qayta ochish kerak.');
   if (args[0] === '--version' || args[0] === '-V') return ok(`Python ${pythonVersion()}`);
   if (args[0] === '-m' && (args[1] === 'pip' || args[1] === 'venv')) return pip(args.slice(2), ctx);

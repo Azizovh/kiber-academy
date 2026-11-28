@@ -12,6 +12,8 @@ import {
 } from '../engine/terminal/shell';
 import { stopPython, watchPythonOutput } from '../engine/runtime/python';
 import type { LabCheckCtx } from '../content/types';
+import type { ScreenRequest } from '../engine/terminal/screens';
+import { TerminalScreen } from './TerminalScreen';
 
 type Entry =
   | { kind: 'cmd'; user: string; host: string; path: string; text: string; ps?: boolean }
@@ -41,6 +43,8 @@ interface Props {
   shellRef?: MutableRefObject<ShellState | null>;
   /** Share the list of executed lines with another pane, so lab checks see SIEM searches too. */
   linesRef?: MutableRefObject<string[]>;
+  /** A file saved from nano or vim (the lab page journals it like a code-editor save). */
+  onFileSaved?: (path: string, content: string) => void;
 }
 
 function Prompt({ user, host, path, ps }: { user: string; host: string; path: string; ps?: boolean }) {
@@ -61,7 +65,7 @@ function Prompt({ user, host, path, ps }: { user: string; host: string; path: st
   );
 }
 
-export function TerminalView({ init, commands, onCommand, onReset, banner, height, autoFocus = true, fill = false, shellRef, linesRef }: Props) {
+export function TerminalView({ init, commands, onCommand, onReset, banner, height, autoFocus = true, fill = false, shellRef, linesRef, onFileSaved }: Props) {
   const ownShell = useRef<ShellState | null>(null);
   const shell = shellRef ?? ownShell;
   if (!shell.current) shell.current = createShell(init());
@@ -86,6 +90,8 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
   const [live, setLive] = useState<{ text: string; err: boolean }[]>([]);
   // A running script waits in `read`: the input line asks for its answer.
   const [asking, setAsking] = useState<{ prompt: string; resolve: (line: string | null) => void } | null>(null);
+  // nano, vim or less has taken over the terminal.
+  const [screen, setScreen] = useState<{ req: ScreenRequest; resolve: (saved: string | null) => void } | null>(null);
   // Live lines of the running line (python3 output, a script's output before `read`). They can arrive by the
   // thousand, so they are collected here and rendered at most every 50 ms, keeping the last LIVE_MAX. Refs, not effect
   // locals: a line starts printing before React has rendered its "running" state, and development mode runs effects
@@ -117,6 +123,8 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
       flushLive();
       setAsking({ prompt, resolve });
     });
+  shell.current.requestScreen = (req) => new Promise((resolve) => setScreen({ req, resolve }));
+  shell.current.onFileSaved = onFileSaved;
 
   useEffect(() => {
     body.current?.scrollTo({ top: body.current.scrollHeight });
@@ -144,6 +152,8 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
     stopPython();
     asking?.resolve(null);
     setAsking(null);
+    screen?.resolve(null);
+    setScreen(null);
     setRunning(null);
     shell.current = createShell(init());
     lines.current = [];
@@ -260,6 +270,12 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
     if (!window.getSelection()?.toString()) input.current?.focus();
   };
 
+  const closeScreen = (saved: string | null) => {
+    screen?.resolve(saved);
+    setScreen(null);
+    requestAnimationFrame(() => input.current?.focus());
+  };
+
   return (
     <div className={`term-win ${fill ? 'fill' : ''}`}>
       <div className="term-bar">
@@ -271,8 +287,10 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
           <RotateCcw aria-hidden /> Qayta boshlash
         </button>
       </div>
+      {screen && <TerminalScreen req={screen.req} onDone={closeScreen} />}
       <div
         className="term-body"
+        hidden={!!screen}
         ref={body}
         onClick={focusInput}
         style={height && !fill ? ({ '--term-h': `${height}px` } as React.CSSProperties) : undefined}
@@ -351,7 +369,7 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
             />
           </div>
         )}
-        {(showBusy || live.length > 0) && running && !asking && (
+        {(showBusy || live.length > 0) && running && !asking && !screen && (
           <div className="term-busy" role="status">
             <span>Dastur ishlayapti…</span>
             <button type="button" className="term-stop" onClick={() => stopPython()}>

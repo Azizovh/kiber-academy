@@ -65,12 +65,13 @@ import { stringsCmd, yara } from './yara';
 import { sqlite3 } from './sqlite';
 import { pip3, python3, pythonMissing } from './pythonCmd';
 import { PCAP_MAGIC } from './pcap';
-import { at, atq, atrm, chgrp, dpkg, getcap, hostnamectl, htop, killall, locateCmd, lsblk, mount, mousepad, pkill, printenv, printf, service, setcap, top, umask, whereis } from './admin';
+import { at, atq, atrm, chgrp, dpkg, getcap, hostnamectl, htop, killall, locateCmd, lsblk, mount, mousepad, pkill, printenv, printf, seq, service, setcap, top, umask, whereis } from './admin';
 import { bg, fg, jobs, nohup, sleep, watch } from './jobs';
 import { GZIP_MAGIC, SEVENZ_MAGIC, TAR_MAGIC, ZIP_MAGIC, gunzip, gzip, sevenZip, tar, unzip, zcat, zip } from './archive';
 import { netstat, scp, ssh, sshKeygen } from './netextra';
 import { exiftool, whois } from './recon';
 import { md5sum, openssl, sha1sum } from './crypto';
+import { crontabEdit, less, nano, vim } from './screens';
 
 /*
  * Error texts are the real English ones on purpose: learners must recognise
@@ -370,6 +371,7 @@ const fileCmd: Command = (args, ctx) => {
     else if (node.content.startsWith('-----BEGIN OPENSSH PRIVATE KEY-----')) out.push(`${p}: OpenSSH private key`);
     else if (node.content.startsWith('\u00ff\u00d8\u00ff')) out.push(`${p}: JPEG image data, JFIF standard 1.01`);
     else if (node.content.startsWith('MZ')) out.push(`${p}: PE32+ executable (GUI) x86-64, for MS Windows`);
+    else if (node.content.startsWith('\u007fELF')) out.push(`${p}: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, stripped`);
     else if (node.content.startsWith('SQLite format 3')) out.push(`${p}: SQLite 3.x database`);
     else if (node.content.startsWith(PCAP_MAGIC)) out.push(`${p}: pcap capture file, microsecond ts (little-endian) - version 2.4 (Ethernet, capture length 262144)`);
     else out.push(`${p}: ASCII text`);
@@ -440,14 +442,18 @@ const chown: Command = (args, ctx) => {
   return ok();
 };
 
-const sudo: Command = (args, ctx) => {
+const sudo: AsyncCommand = (args, ctx) => {
   if (!args.length) return fail('Ishlatilishi: sudo BUYRUQ');
   if (args[0] === '-l') return ok(`User ${ctx.state.user} may run the following commands on ${ctx.state.host}:\n    (ALL : ALL) ALL`);
   if (args[0] === 'su' || args[0] === '-i' || args[0] === '-s') {
     return fail("Bu simulyatorda root sessiyasiga o'tilmaydi. Har buyruq oldidan sudo yozing: sudo cat /etc/shadow");
   }
+  // Full-screen programs may wait for the learner; everything else stays synchronous (python3 refuses under sudo).
+  if (SCREEN_PROGRAMS.has(args[0]!)) return ctx.runMaybe(args, 'root');
   return ctx.run(args, 'root');
 };
+
+const SCREEN_PROGRAMS = new Set(['nano', 'vim', 'vi', 'less']);
 
 const history: Command = (_a, ctx) =>
   ok(ctx.state.history.map((h, i) => `${String(i + 1).padStart(4)}  ${h}`).join('\n'));
@@ -497,9 +503,6 @@ const xxd: Command = (args, ctx) => {
   return ok(rows.join('\n'));
 };
 
-const noEditor: Command = () =>
-  fail("Bu simulyatorda matn muharriri yo'q. Faylga yozish uchun: echo \"matn\" > fayl.txt   (qo'shish uchun >>)");
-
 export const COMMANDS: Record<string, Command | AsyncCommand> = {
   help,
   man,
@@ -507,7 +510,7 @@ export const COMMANDS: Record<string, Command | AsyncCommand> = {
   cd,
   ls,
   cat,
-  less: cat,
+  less,
   more: cat,
   echo,
   mkdir,
@@ -543,7 +546,7 @@ export const COMMANDS: Record<string, Command | AsyncCommand> = {
   last,
   uptime,
   free,
-  crontab,
+  crontab: crontabEdit(crontab),
   apt,
   'apt-get': apt,
   export: exportCmd,
@@ -566,9 +569,9 @@ export const COMMANDS: Record<string, Command | AsyncCommand> = {
   xxd,
   env,
   clear: (): CmdResult => ({ out: '', code: 0, clear: true }),
-  nano: noEditor,
-  vim: noEditor,
-  vi: noEditor,
+  nano,
+  vim,
+  vi: vim,
   nl,
   tree,
   stat,
@@ -616,6 +619,7 @@ export const COMMANDS: Record<string, Command | AsyncCommand> = {
   pip3,
   // Course plan (Linux lessons 1–16): commands added in v1.26.
   printf,
+  seq,
   locate: locateCmd,
   whereis,
   chgrp,

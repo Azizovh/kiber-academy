@@ -164,7 +164,14 @@ export const ls: Command = (args, ctx) => {
   };
 
   for (const p of paths) {
-    const { node, denied } = locate(ctx, p);
+    const found = locate(ctx, p);
+    const { denied } = found;
+    let node = found.node;
+    // A symbolic link to a directory named on the command line is listed as the directory (ls -l shows the link).
+    if (node?.type === 'file' && node.link !== undefined && !long && !flags.has('d')) {
+      const target = follow(ctx, found.abs, node).node;
+      if (target?.type === 'dir') node = target;
+    }
     if (denied) errors.push(`ls: cannot access '${p}': ${EACCES}`);
     else if (!node) errors.push(`ls: cannot access '${p}': ${ENOENT}`);
     else if (node.type === 'file' || flags.has('d')) blocks.push(long ? longLine(p, node, h) : p);
@@ -213,6 +220,7 @@ function headTail(name: 'head' | 'tail'): Command {
     let n = 10;
     let bytes: number | null = null;
     let fromStart = false;
+    let follow = false;
     const files: string[] = [];
     for (let i = 0; i < args.length; i++) {
       const a = args[i]!;
@@ -225,7 +233,7 @@ function headTail(name: 'head' | 'tail'): Command {
       else if (a === '-c') bytes = Number(args[++i]);
       else if (/^-c\d+$/.test(a)) bytes = Number(a.slice(2));
       else if (/^-\d+$/.test(a)) n = Number(a.slice(1));
-      else if (a === '-f' || a === '-F') return fail(`${name}: -f (faylni kuzatish) bu simulyatorda yo'q — fayl o'zgarmaydi. Oxirgi qatorlar: tail -n 20 FAYL`);
+      else if ((a === '-f' || a === '-F') && name === 'tail') follow = true;
       else files.push(a);
     }
     if (!Number.isFinite(n) || n < 0) return fail(`${name}: invalid number of lines`);
@@ -235,7 +243,10 @@ function headTail(name: 'head' | 'tail'): Command {
     const lines = toLines(input.text);
     if (name === 'head') return ok(lines.slice(0, n).join('\n'));
     if (fromStart) return ok(lines.slice(Math.max(0, n - 1)).join('\n'));
-    return ok((n === 0 ? [] : lines.slice(-n)).join('\n'));
+    const last = (n === 0 ? [] : lines.slice(-n)).join('\n');
+    // A real tail -f keeps waiting for new lines; here the file does not grow while the learner watches.
+    if (follow && !ctx.piped) return { out: last, err: "(tail -f: haqiqiy tizimda terminal shu yerda kutib turadi va faylga yozilgan har yangi qator darhol chiqadi; Ctrl+C bilan chiqasiz. Simulyatorda fayl o'sib bormaydi.)", code: 0 };
+    return ok(last);
   };
 }
 

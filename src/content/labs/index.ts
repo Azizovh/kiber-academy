@@ -20,6 +20,9 @@ import { pyBasics } from './pyBasics';
 import { pyLogs } from './pyLogs';
 import { pyTools } from './pyTools';
 import { pySqli } from './pySqli';
+import { lxFiles, lxNavigation, lxPackages, lxRedirect, lxText, lxView } from './linuxPlanA';
+import { lxCron, lxPerms, lxProcs, lxSearch, lxSystem, lxUsers } from './linuxPlanB';
+import { lxBash, lxEncoding, lxFinal, lxNetwork, lxTransfer } from './linuxPlanC';
 
 export interface LabGroup {
   id: string;
@@ -31,6 +34,12 @@ export interface LabGroup {
 
 /** Labs grouped by direction, in the recommended order (groups and labs inside them: easy to hard). */
 export const LAB_GROUPS: LabGroup[] = [
+  {
+    id: 'linux-reja',
+    title: "Linux: kurs rejasi bo'yicha (17 dars)",
+    text: "O'quv markazi rejasining 1-modul Linux darslari: har darsga bitta lab, darsdagi har bir buyruq va termin amalda.",
+    labs: [lxNavigation, lxFiles, lxView, lxPackages, lxRedirect, lxText, lxSearch, lxUsers, lxPerms, lxProcs, lxSystem, lxCron, lxNetwork, lxTransfer, lxEncoding, lxBash, lxFinal],
+  },
   {
     id: 'linux',
     title: 'Linux asoslari',

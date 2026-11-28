@@ -80,6 +80,14 @@ export interface ShellState {
   requestInput?: (prompt: string) => Promise<string | null>;
   /** Set by the terminal: output of a running line, shown before the line finishes (a script waiting in read). */
   liveOutput?: (text: string, err: boolean) => void;
+  /** Servers started in the background on this machine (serve.ts). */
+  servers?: import('./serve').LocalServers;
+  /** Set while a `cmd &` line runs; outFile is where its stdout goes (nc -l > file). */
+  background?: { outFile?: string };
+  /** Set by the terminal: opens a full-screen program (nano, vim, less); resolves the saved text or null. */
+  requestScreen?: (req: import('./screens').ScreenRequest) => Promise<string | null>;
+  /** Set by the lab page: a file was saved from a full-screen editor (journalled like a code-editor save). */
+  onFileSaved?: (path: string, content: string) => void;
   /** Result sets of the last sqlite3 run (lab checks compare rows, whatever the output mode was). */
   sqliteLast?: { file: string; sql: string; results: SqlResultSet[] };
 }
@@ -108,6 +116,8 @@ export interface CmdCtx {
   stdin: string | null;
   /** Run another command line as `user` (used by sudo). */
   run: (argv: string[], user: string) => CmdResult;
+  /** Like run, but may wait when the caller can (sudo nano opens the editor as root). */
+  runMaybe: (argv: string[], user: string) => Maybe<CmdResult>;
   commandNames: () => string[];
   /** Output goes to a pipe or a file, not the screen (ls then prints one name per line, as the real one does). */
   piped?: boolean;
@@ -225,6 +235,7 @@ function runArgv(
     stdin,
     // sudo, find -exec and xargs use the result at once, so what they run has to be synchronous.
     run: (innerArgv, asUser) => runArgv(state, innerArgv, asUser, stdin, custom, depth, piped, false, false) as CmdResult,
+    runMaybe: (innerArgv, asUser) => runArgv(state, innerArgv, asUser, stdin, custom, depth, piped, false, allowAsync),
     commandNames: () => [...new Set([...Object.keys(COMMANDS), ...Object.keys(custom)])].sort(),
     piped,
     stdinNoNewline,

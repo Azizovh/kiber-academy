@@ -42,22 +42,27 @@ export type FsSpec = { [name: string]: FsSpecEntry };
 export type FsSpecEntry =
   | string
   | FsSpec
-  | { $file: string; mode?: number; owner?: string; mtime?: number }
-  | { $dir: FsSpec; mode?: number; owner?: string };
+  | { $file: string; mode?: number; owner?: string; mtime?: number; group?: string; caps?: string }
+  | { $dir: FsSpec; mode?: number; owner?: string; group?: string };
 
 export function file(content: string, mode = 0o644, owner?: string, mtime?: number): FsSpecEntry {
   return { $file: content, mode, owner, mtime };
 }
 
-export function dir(children: FsSpec, mode = 0o755, owner?: string): FsSpecEntry {
-  return { $dir: children, mode, owner };
+export function dir(children: FsSpec, mode = 0o755, owner?: string, group?: string): FsSpecEntry {
+  return { $dir: children, mode, owner, ...(group ? { group } : {}) };
 }
 
-function isFileSpec(e: FsSpecEntry): e is { $file: string; mode?: number; owner?: string; mtime?: number } {
+/** A file with a group owner or capabilities (ls -l's group column, getcap). */
+export function fileWith(content: string, opts: { mode?: number; owner?: string; group?: string; caps?: string; mtime?: number }): FsSpecEntry {
+  return { $file: content, mode: opts.mode ?? 0o644, owner: opts.owner, mtime: opts.mtime, ...(opts.group ? { group: opts.group } : {}), ...(opts.caps ? { caps: opts.caps } : {}) };
+}
+
+function isFileSpec(e: FsSpecEntry): e is { $file: string; mode?: number; owner?: string; mtime?: number; group?: string; caps?: string } {
   return typeof e === 'object' && '$file' in e && typeof e.$file === 'string';
 }
 
-function isDirSpec(e: FsSpecEntry): e is { $dir: FsSpec; mode?: number; owner?: string } {
+function isDirSpec(e: FsSpecEntry): e is { $dir: FsSpec; mode?: number; owner?: string; group?: string } {
   return typeof e === 'object' && '$dir' in e && typeof e.$dir === 'object';
 }
 
@@ -73,9 +78,12 @@ export function buildFs(spec: FsSpec, owner = 'root', mode = 0o755): FsDir {
         mode: entry.mode ?? 0o644,
         owner: entry.owner ?? owner,
         ...(entry.mtime !== undefined ? { mtime: entry.mtime } : {}),
+        ...(entry.group ? { group: entry.group } : {}),
+        ...(entry.caps ? { caps: entry.caps } : {}),
       };
     } else if (isDirSpec(entry)) {
       children[name] = buildFs(entry.$dir, entry.owner ?? owner, entry.mode ?? 0o755);
+      if (entry.group) children[name]!.group = entry.group;
     } else {
       children[name] = buildFs(entry, owner);
     }

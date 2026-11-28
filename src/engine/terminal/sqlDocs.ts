@@ -24,6 +24,7 @@ export const SQL_DOCS: CommandDoc[] = [
       ['ARGUMENT', "Fayldan keyingi so'zlar dasturga sys.argv ro'yxati bo'lib boradi: sys.argv[1] — birinchisi.", 'python3 salomlash.py Aziz'],
       ['-c', "Bir qatorli kodni bajaradi — tez hisoblash va sinash uchun.", 'python3 -c "print(2 ** 10)"'],
       ['--version', 'Python versiyasi.', 'python3 --version'],
+      ['-m http.server', "Joriy katalogni veb-server qilib beradi (standart port 8000): boshqa kompyuter uni curl/wget bilan yuklab oladi. Fonda ishga tushiring: oxiriga &. --bind MANZIL, -d KATALOG ham bor.", 'python3 -m http.server 8000 &'],
     ],
     examples: [
       ['python3 tahlil.py auth.log', "Skriptga log faylini argument qilib berish"],

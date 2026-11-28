@@ -324,6 +324,7 @@ function LabRun({ lab }: { lab: Lab }) {
                 onReset={onReset}
                 shellRef={shellRef}
                 linesRef={linesRef}
+                onFileSaved={onWrite}
                 fill
                 // On phones focusing the input would open the keyboard over the task before it is read.
                 autoFocus={desktop && panes[0] === 'terminal'}
