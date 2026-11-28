@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { ProgressMap, TopicProgress } from '../engine/progress';
-import type { LabRun } from '../engine/merge';
+import type { LabRun, PlanTick } from '../engine/merge';
 
 export interface LabProgress {
   /** The lab was finished at least once. */
@@ -22,6 +22,8 @@ export interface ProgressData {
   topics: ProgressMap;
   labs: Record<string, LabProgress | undefined>;
   ctf: Record<string, CtfProgress | undefined>;
+  /** Course-plan platform tasks the learner ticked (TryHackMe rooms, Bandit levels...). */
+  plan: Record<string, PlanTick | undefined>;
 }
 
 interface ProgressStore extends ProgressData {
@@ -35,10 +37,11 @@ interface ProgressStore extends ProgressData {
   clearLabRun: (labId: string) => void;
   revealHint: (ctfId: string, count: number) => void;
   solveCtf: (ctfId: string) => void;
+  togglePlanTask: (taskId: string) => void;
   reset: () => void;
 }
 
-export const PROGRESS_DEFAULTS: ProgressData = { topics: {}, labs: {}, ctf: {} };
+export const PROGRESS_DEFAULTS: ProgressData = { topics: {}, labs: {}, ctf: {}, plan: {} };
 
 export const useProgress = create<ProgressStore>()(
   persist(
@@ -92,6 +95,8 @@ export const useProgress = create<ProgressStore>()(
           const prev = s.ctf[ctfId] ?? { solved: false, hints: 0 };
           return { ctf: { ...s.ctf, [ctfId]: { ...prev, solved: true } } };
         }),
+      togglePlanTask: (taskId) =>
+        set((s) => ({ plan: { ...s.plan, [taskId]: { done: !s.plan[taskId]?.done, at: new Date().toISOString() } } })),
       reset: () => set({ ...PROGRESS_DEFAULTS }),
     }),
     { name: 'kiberakademiya:progress', version: 1 },

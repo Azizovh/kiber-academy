@@ -3295,3 +3295,211 @@ main:focus {
 .term-warn {
   color: #f3b648;
 }
+
+/* ── Kurs rejasi (the training centre's plan) ───────────────────── */
+.plan-total {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.plan-intro {
+  margin-bottom: 16px;
+}
+
+.plan-intro summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.plan-intro summary svg {
+  width: 16px;
+  height: 16px;
+}
+
+.plan-intro ul {
+  padding-left: 20px;
+}
+
+.plan-module {
+  display: grid;
+  gap: 10px;
+}
+
+.plan-module-head,
+.plan-lesson-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  color: var(--text);
+}
+
+.plan-module-head svg,
+.plan-lesson-head svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.plan-module-title {
+  flex: 1;
+  font-weight: 700;
+  font-size: 1.02rem;
+}
+
+.plan-goal {
+  margin: 0;
+}
+
+.plan-assess {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.plan-section {
+  margin-top: 8px;
+}
+
+.plan-section-title {
+  margin: 12px 0 4px;
+  font-size: 0.95rem;
+}
+
+.plan-lessons {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-lesson {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+.plan-lesson.complete {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+}
+
+.plan-lesson-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.plan-lesson-body {
+  display: grid;
+  gap: 12px;
+  padding: 10px 0 4px 26px;
+}
+
+.plan-terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.plan-term {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.plan-block-title {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+
+.plan-links {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-links li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.plan-links a {
+  overflow-wrap: anywhere;
+}
+
+.plan-ok,
+.plan-todo,
+.plan-kind,
+.plan-star,
+.plan-ext {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.plan-ok {
+  color: var(--ok);
+}
+
+.plan-todo,
+.plan-kind {
+  color: var(--text-3);
+}
+
+.plan-star {
+  color: var(--warn);
+}
+
+.plan-ext {
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+}
+
+.plan-check {
+  display: inline-flex;
+  min-width: 24px;
+  min-height: 24px;
+  align-items: center;
+  justify-content: center;
+}
+
+.plan-check input {
+  width: 18px;
+  height: 18px;
+}
+
+.plan-note {
+  flex-basis: 100%;
+  padding-left: 56px;
+}
+
+.plan-soon {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-2);
+}
+
+.plan-soon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.plan-table {
+  width: 100%;
+}

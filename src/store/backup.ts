@@ -27,7 +27,7 @@ export function createBackup(): Backup {
     version: 1,
     exportedAt: new Date().toISOString(),
     settings,
-    progress: { topics: p.topics, labs: p.labs, ctf: p.ctf },
+    progress: { topics: p.topics, labs: p.labs, ctf: p.ctf, plan: p.plan },
     activity: { days: useActivity.getState().days },
     cards: { cards: useCards.getState().cards },
     notes: { notes: useNotes.getState().notes },

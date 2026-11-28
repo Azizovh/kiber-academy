@@ -82,6 +82,17 @@ describe('mergeLab', () => {
   });
 });
 
+describe('plan ticks', () => {
+  it('keep the newer change, so un-ticking on one device wins over an older tick', () => {
+    const cloud = empty({ plan: { t1: { done: true, at: '2026-11-27T10:00:00Z' } } });
+    const local = empty({ plan: { t1: { done: false, at: '2026-11-28T09:00:00Z' }, t2: { done: true, at: '2026-11-28T09:00:00Z' } } });
+    const m = mergeData(cloud, local);
+    expect(m.plan?.t1?.done).toBe(false);
+    expect(m.plan?.t2?.done).toBe(true);
+    expect(mergeData(m, local)).toEqual(m);
+  });
+});
+
 describe('mergeData', () => {
   const cloud = empty({
     settings: settings({ onboarded: true }),

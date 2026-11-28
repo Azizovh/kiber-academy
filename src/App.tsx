@@ -48,6 +48,7 @@ const InterviewPage = page(() => import('./pages/InterviewPage'), 'InterviewPage
 const LabPage = page(() => import('./pages/LabPage'), 'LabPage');
 const NotesPage = page(() => import('./pages/NotesPage'), 'NotesPage');
 const PracticePage = page(() => import('./pages/PracticePage'), 'PracticePage');
+const PlanPage = page(() => import('./pages/PlanPage'), 'PlanPage');
 const ReviewPage = page(() => import('./pages/ReviewPage'), 'ReviewPage');
 const SettingsPage = page(() => import('./pages/SettingsPage'), 'SettingsPage');
 const TopicPage = page(() => import('./pages/TopicPage'), 'TopicPage');
@@ -87,6 +88,7 @@ export function App() {
         <Route path="bosqich/:stageId" element={<StagePage />} />
         <Route path="mavzu/:topicId" element={<TopicPage />} />
         <Route path="amaliyot" element={<PracticePage />} />
+        <Route path="reja" element={<PlanPage />} />
         <Route path="lab/:labId" element={<LabPage />} />
         <Route path="ctf/:ctfId" element={<CtfPage />} />
         <Route path="imtihonlar" element={<ExamsPage />} />

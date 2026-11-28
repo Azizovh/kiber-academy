@@ -50,6 +50,7 @@ export function readLocal(): SyncData {
     topics: p.topics,
     labs: p.labs,
     ctf: p.ctf,
+    plan: p.plan,
     days: useActivity.getState().days,
     cards: useCards.getState().cards,
     notes: useNotes.getState().notes,
@@ -64,7 +65,7 @@ function applyLocal(d: SyncData): void {
   applying = true;
   try {
     useSettings.setState({ ...SETTINGS_DEFAULTS, ...(d.settings as Partial<Settings>) });
-    useProgress.setState({ ...PROGRESS_DEFAULTS, topics: d.topics, labs: d.labs, ctf: d.ctf });
+    useProgress.setState({ ...PROGRESS_DEFAULTS, topics: d.topics, labs: d.labs, ctf: d.ctf, plan: d.plan ?? {} });
     useActivity.setState({ days: d.days });
     useCards.setState({ cards: d.cards });
     useNotes.setState({ notes: d.notes });
@@ -84,6 +85,7 @@ function normalize(raw: unknown): SyncData | null {
     topics: d.topics ?? {},
     labs: d.labs ?? {},
     ctf: d.ctf ?? {},
+    plan: d.plan ?? {},
     days: d.days ?? {},
     cards: d.cards ?? {},
     notes: d.notes ?? {},

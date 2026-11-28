@@ -11,7 +11,7 @@ Specification: `docs/TZ.md`. Architecture: `docs/ARCHITECTURE.md`. Read both bef
 - In November 2026 the user asked that finished work be committed and pushed to `origin main`
   (`github.com/Azizovh/kiber-academy`) as it lands. End commit messages with the `Co-Authored-By` line your session specifies.
 
-## State (v1.23.0)
+## State (v1.24.0)
 
 Done: the whole platform, the full roadmap (foundation + 4 specialities + career), **full lessons for all six
 foundation stages** (`s0`–`s5`, 52 topics), **the whole SOC / Blue Team track** (`b1`–`b4`, 33 topics:
@@ -170,6 +170,24 @@ lesson was rewritten without it. Practical consequences:
   platform.hacknow.uz). Metasploit, exploits and password attacks from the plan's module 4 are the written p1 lessons.
   Two later sessions were again stopped by the safety filter while reading or restructuring this plan: keep this work
   to curriculum structure and resources, never lesson text about carrying out the attacks.
+
+## Kurs rejasi — the training centre's plan (v1.24, in progress)
+
+- `src/content/coursePlan.ts` mirrors the Notion "Cybersecurity plan" (read in full 2026-11-28, 123 pages) module →
+  section → lesson: m0 programming (HTML/CSS, JS, PHP, Python, code↔vulnerability), m1 (intro, 17 Linux lessons, network
+  basics/OSI/TCP/DNS/HTTP/TLS/traffic/VPN, 15 protocols, OSINT 1–9 + tools, recon 1–9, final machines), m2–m5 attack
+  modules (concepts only, no payloads — see Content boundaries), m6 methodology/report/exams/interview/capstone/ethics.
+  Each lesson: `terms` (every topic the plan names), links to topics/labs/CTF, `tasks` (platform tasks, ★ = plan's
+  core) and `soon` for in-app practice not written yet. Page `/reja` (PlanPage); progress = linked app items done +
+  manual ticks (`progress.plan`, `PlanTick { done, at }`, newer wins in `mergeData`, synced, in backups).
+- TryHackMe room slugs were checked in the browser (a missing room shows the title "Hacktivities"; a locked one
+  "Cyber Security Training"); HTB Academy has no stable module URLs, so tasks link the catalogue. The link checker
+  skips template URLs, so check new task URLs by hand.
+- Remaining phases (user decisions, 2026-11-28): bash if/for/while/read/functions/$(...); the 34 missing commands
+  (tar, zip, scp, ssh, openssl, md5sum, jobs/bg/fg, nohup, umask, getcap, locate, whereis, netstat, at, exiftool,
+  whois...); one lab per Linux lesson (17); network/protocol labs; OSINT/recon labs; JS runtime and real PHP
+  (WebAssembly) with code labs; glossary entries for every plan term. When a phase adds a lab, link it from the
+  lesson and drop the lesson's `soon`.
 
 ## Accounts and cloud sync (v1.8.0)
 

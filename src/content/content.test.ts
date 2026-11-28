@@ -16,6 +16,7 @@ import { loadSql } from '../engine/runtime/sql';
 import { loadPython } from '../engine/runtime/python';
 import { EXAMS } from './exams';
 import { drawAttempt, EXAM_RULES } from '../engine/exam';
+import { COURSE_PLAN, PLAN_LESSONS, PLAN_TASKS } from './coursePlan';
 
 // Labs with SQLite databases or Python need their WebAssembly runtimes before their shells are created.
 await Promise.all([loadSql(), loadPython()]);
@@ -168,6 +169,43 @@ describe('saved lab runs', () => {
       for (const line of task.solution) ctx = await runLabLine(state, line, lines, lab.commands);
       expect(await task.check(ctx), `${task.id}: "${task.solution.join(' ; ')}"`).toBe(true);
     }
+  });
+});
+
+// The training centre's plan (Kurs rejasi): every lesson must lead somewhere real.
+describe('course plan', () => {
+  it('has unique ids and only links that exist', () => {
+    expect(duplicates(COURSE_PLAN.map((m) => m.id))).toEqual([]);
+    expect(duplicates(COURSE_PLAN.flatMap((m) => m.sections.map((s) => s.id)))).toEqual([]);
+    expect(duplicates(PLAN_LESSONS.map((l) => l.id))).toEqual([]);
+    expect(duplicates(PLAN_TASKS.map((t) => t.id))).toEqual([]);
+    const ctfIds = new Set(CTF.map((c) => c.id));
+    for (const l of PLAN_LESSONS) {
+      for (const id of l.topics ?? []) expect(getTopicRef(id), `${l.id}: topic ${id}`).not.toBeNull();
+      for (const id of l.labs ?? []) expect(getLab(id), `${l.id}: lab ${id}`).toBeTruthy();
+      for (const id of l.ctf ?? []) expect(ctfIds.has(id), `${l.id}: ctf ${id}`).toBe(true);
+    }
+    for (const t of PLAN_TASKS) expect(t.url.startsWith('https://'), t.id).toBe(true);
+  });
+
+  it('gives every lesson its terms and something to practise', () => {
+    for (const l of PLAN_LESSONS) {
+      expect(l.terms.length, `${l.id}: terms`).toBeGreaterThan(0);
+      const links = (l.topics?.length ?? 0) + (l.labs?.length ?? 0) + (l.ctf?.length ?? 0) + (l.tasks?.length ?? 0);
+      expect(links, `${l.id}: nothing to practise`).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps the modules 0–6 of the plan, with the 17 Linux lessons and 15 protocols', () => {
+    expect(COURSE_PLAN.map((m) => m.id)).toEqual(['m0', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6']);
+    expect(PLAN_LESSONS.filter((l) => l.id.startsWith('m1-linux-'))).toHaveLength(17);
+    expect(PLAN_LESSONS.filter((l) => l.id.startsWith('m1-proto-'))).toHaveLength(15);
+    expect(PLAN_LESSONS.filter((l) => /^m1-osint-\d$/.test(l.id))).toHaveLength(9);
+    expect(PLAN_LESSONS.filter((l) => /^m1-recon-\d$/.test(l.id))).toHaveLength(9);
+  });
+
+  it('has no Cyrillic letters', () => {
+    expect(JSON.stringify(COURSE_PLAN)).not.toMatch(/[Ѐ-ӿ]/);
   });
 });
 

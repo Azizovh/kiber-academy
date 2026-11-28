@@ -47,10 +47,18 @@ export function mergeLab(a: LabRecord, b: LabRecord): LabRecord {
   return { done: a.done || b.done, runs: Math.max(a.runs, b.runs), ...(run ? { run } : {}) };
 }
 
+/** A manual tick on a course-plan platform task; the newer change wins, so un-ticking travels too. */
+export interface PlanTick {
+  done: boolean;
+  at: string;
+}
+
 export interface SyncData {
   settings: SyncSettings;
   topics: ProgressMap;
   labs: Record<string, LabRecord | undefined>;
+  /** Course-plan platform tasks ticked by hand (optional: rows from before v1.24 have none). */
+  plan?: Record<string, PlanTick | undefined>;
   ctf: Record<string, { solved: boolean; hints: number } | undefined>;
   days: Record<string, DayActivity>;
   cards: Record<string, CardState | undefined>;
@@ -125,6 +133,7 @@ export function mergeData(cloud: SyncData, local: SyncData): SyncData {
     cards: mergeRecords(cloud.cards, local.cards, mergeCard),
     notes: mergeRecords(cloud.notes, local.notes, (a, b) => (a.updatedAt >= b.updatedAt ? a : b)),
     exams: mergeRecords(cloud.exams ?? {}, local.exams ?? {}, mergeAttempts),
+    plan: mergeRecords(cloud.plan ?? {}, local.plan ?? {}, (a, b) => (a.at >= b.at ? a : b)),
   };
 }
 
@@ -132,6 +141,6 @@ export function mergeData(cloud: SyncData, local: SyncData): SyncData {
 export function isEmptyData(d: SyncData): boolean {
   return (
     !d.settings.onboarded &&
-    [d.topics, d.labs, d.ctf, d.days, d.cards, d.notes, d.exams ?? {}].every((r) => Object.keys(r).length === 0)
+    [d.topics, d.labs, d.ctf, d.days, d.cards, d.notes, d.exams ?? {}, d.plan ?? {}].every((r) => Object.keys(r).length === 0)
   );
 }

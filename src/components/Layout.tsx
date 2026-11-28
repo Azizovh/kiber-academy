@@ -2,6 +2,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
   BookA,
+  ClipboardList,
   Cloud,
   CloudOff,
   FlaskConical,
@@ -36,6 +37,7 @@ interface Item {
 const LEARN: Item[] = [
   { to: '/', label: 'Bugun', icon: Home },
   { to: '/xarita', label: "Yo'l xaritasi", icon: Map, also: ['/bosqich', '/mavzu'] },
+  { to: '/reja', label: 'Kurs rejasi', icon: ClipboardList },
 ];
 const PRACTICE: Item[] = [
   { to: '/amaliyot', label: 'Amaliyot', icon: FlaskConical, also: ['/lab', '/ctf'] },
