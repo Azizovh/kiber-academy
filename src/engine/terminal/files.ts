@@ -77,8 +77,17 @@ function parentDir(ctx: CmdCtx, abs: string): FsDir | null {
   return node && node.type === 'dir' ? node : null;
 }
 
-/** Write (or append) text to a file the way a program would; used by tee. */
-function writeFile(ctx: CmdCtx, path: string, text: string, append: boolean): string | null {
+/** New files get 0666 & ~umask, directories 0777 & ~umask, as on a real system. */
+export function newFileMode(ctx: { state: CmdCtx['state'] }): number {
+  return 0o666 & ~ctx.state.umask;
+}
+
+export function newDirMode(ctx: { state: CmdCtx['state'] }): number {
+  return 0o777 & ~ctx.state.umask;
+}
+
+/** Write (or append) text to a file the way a program would; used by tee, nohup, archives. */
+export function writeFile(ctx: CmdCtx, path: string, text: string, append: boolean): string | null {
   const abs = resolvePath(ctx.state.cwd, path, ctx.state.home);
   const parent = parentDir(ctx, abs);
   if (!parent) return `${path}: ${ENOENT}`;
@@ -90,7 +99,7 @@ function writeFile(ctx: CmdCtx, path: string, text: string, append: boolean): st
     existing.mtime = nowMs(ctx);
   } else {
     if (!canAccess(parent, ctx.user, 'w')) return `${path}: ${EACCES}`;
-    parent.children[basename(abs)] = { type: 'file', content: text, mode: 0o644, owner: ctx.user, mtime: nowMs(ctx) };
+    parent.children[basename(abs)] = { type: 'file', content: text, mode: newFileMode(ctx), owner: ctx.user, mtime: nowMs(ctx) };
   }
   return null;
 }
@@ -100,7 +109,7 @@ function writeFile(ctx: CmdCtx, path: string, text: string, append: boolean): st
 function longLine(name: string, node: FsNode, h: boolean): string {
   const size = h ? human(sizeOf(node)) : String(sizeOf(node));
   const shown = node.type === 'file' && node.link !== undefined ? `${name} -> ${node.link}` : name;
-  return `${modeString(node)} 1 ${node.owner.padEnd(8)} ${node.owner.padEnd(8)} ${size.padStart(6)} ${lsDate(mtimeOf(node))} ${shown}`;
+  return `${modeString(node)} 1 ${node.owner.padEnd(8)} ${(node.group ?? node.owner).padEnd(8)} ${size.padStart(6)} ${lsDate(mtimeOf(node))} ${shown}`;
 }
 
 function classify(name: string, node: FsNode): string {
@@ -168,6 +177,18 @@ export const ls: Command = (args, ctx) => {
 
 export const cat: Command = (args, ctx) => {
   const { flags, rest } = parseFlags(args);
+  // Like the real cat, a missing file is reported and the others are still printed. (When all files exist they are
+  // read as one stream below, so cat -n numbers straight through.)
+  if (rest.length > 1 && 'err' in readInput('cat', rest, ctx)) {
+    const parts: string[] = [];
+    const errors: string[] = [];
+    for (const f of rest) {
+      const one = cat([...[...flags].map((x) => `-${x}`), f], ctx);
+      if (one.err) errors.push(one.err);
+      else parts.push(one.out);
+    }
+    return { out: parts.filter(Boolean).join('\n'), ...(errors.length ? { err: errors.join('\n') } : {}), code: errors.length ? 1 : 0 };
+  }
   const input = readInput('cat', rest, ctx);
   if ('err' in input) return fail(input.err);
   let lines = toLines(input.text);
@@ -351,7 +372,8 @@ export const grep: Command = (args, ctx) => {
 export const mkdir: Command = (args, ctx) => {
   const { flags, values, rest } = parseFlags(args, 'm');
   if (!rest.length) return fail('mkdir: missing operand');
-  const mode = values.m && /^[0-7]{3,4}$/.test(values.m) ? parseInt(values.m, 8) : 0o755;
+  // -m sets the mode exactly; otherwise the umask applies (0777 & ~umask, 0755 with the usual 022).
+  const mode = values.m && /^[0-7]{3,4}$/.test(values.m) ? parseInt(values.m, 8) : newDirMode(ctx);
   const notes: string[] = [];
   for (const p of rest) {
     const abs = resolvePath(ctx.state.cwd, p, ctx.state.home);
@@ -373,7 +395,7 @@ export const mkdir: Command = (args, ctx) => {
       }
       if (i < parts.length - 1 && !flags.has('p')) return fail(`mkdir: cannot create directory '${p}': ${ENOENT}`);
       if (!canAccess(node, ctx.user, 'w')) return fail(`mkdir: cannot create directory '${p}': ${EACCES}`);
-      const created: FsDir = { type: 'dir', children: {}, mode: i === parts.length - 1 ? mode : 0o755, owner: ctx.user, mtime: nowMs(ctx) };
+      const created: FsDir = { type: 'dir', children: {}, mode: i === parts.length - 1 ? mode : newDirMode(ctx), owner: ctx.user, mtime: nowMs(ctx) };
       node.children[part] = created;
       node = created;
       if (flags.has('v')) notes.push(`mkdir: created directory '${path}'`);
@@ -422,7 +444,7 @@ export const touch: Command = (args, ctx) => {
     const parent = parentDir(ctx, abs);
     if (!parent) return fail(`touch: cannot touch '${p}': ${ENOENT}`);
     if (!canAccess(parent, ctx.user, 'w')) return fail(`touch: cannot touch '${p}': ${EACCES}`);
-    parent.children[basename(abs)] = { type: 'file', content: '', mode: 0o644, owner: ctx.user, mtime: when };
+    parent.children[basename(abs)] = { type: 'file', content: '', mode: newFileMode(ctx), owner: ctx.user, mtime: when };
   }
   return ok();
 };

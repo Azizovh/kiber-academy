@@ -65,6 +65,12 @@ import { stringsCmd, yara } from './yara';
 import { sqlite3 } from './sqlite';
 import { pip3, python3, pythonMissing } from './pythonCmd';
 import { PCAP_MAGIC } from './pcap';
+import { at, atq, atrm, chgrp, dpkg, getcap, hostnamectl, htop, killall, locateCmd, lsblk, mount, mousepad, pkill, printenv, printf, service, setcap, top, umask, whereis } from './admin';
+import { bg, fg, jobs, nohup, sleep, watch } from './jobs';
+import { GZIP_MAGIC, SEVENZ_MAGIC, TAR_MAGIC, ZIP_MAGIC, gunzip, gzip, sevenZip, tar, unzip, zcat, zip } from './archive';
+import { netstat, scp, ssh, sshKeygen } from './netextra';
+import { exiftool, whois } from './recon';
+import { md5sum, openssl, sha1sum } from './crypto';
 
 /*
  * Error texts are the real English ones on purpose: learners must recognise
@@ -355,7 +361,14 @@ const fileCmd: Command = (args, ctx) => {
     else if (node.content.startsWith('#!')) out.push(`${p}: script, ASCII text executable`);
     else if (node.content.startsWith('\x89PNG')) out.push(`${p}: PNG image data`);
     else if (node.content.startsWith('%PDF')) out.push(`${p}: PDF document`);
+    else if (node.content.startsWith(ZIP_MAGIC)) out.push(`${p}: Zip archive data, at least v2.0 to extract, compression method=store`);
     else if (node.content.startsWith('PK')) out.push(`${p}: Zip archive data`);
+    else if (node.content.startsWith(TAR_MAGIC)) out.push(`${p}: POSIX tar archive (GNU)`);
+    else if (node.content.startsWith(GZIP_MAGIC)) out.push(`${p}: gzip compressed data, from Unix`);
+    else if (node.content.startsWith(SEVENZ_MAGIC)) out.push(`${p}: 7-zip archive data, version 0.4`);
+    else if (node.content.startsWith('-----BEGIN CERTIFICATE-----')) out.push(`${p}: PEM certificate`);
+    else if (node.content.startsWith('-----BEGIN OPENSSH PRIVATE KEY-----')) out.push(`${p}: OpenSSH private key`);
+    else if (node.content.startsWith('\u00ff\u00d8\u00ff')) out.push(`${p}: JPEG image data, JFIF standard 1.01`);
     else if (node.content.startsWith('MZ')) out.push(`${p}: PE32+ executable (GUI) x86-64, for MS Windows`);
     else if (node.content.startsWith('SQLite format 3')) out.push(`${p}: SQLite 3.x database`);
     else if (node.content.startsWith(PCAP_MAGIC)) out.push(`${p}: pcap capture file, microsecond ts (little-endian) - version 2.4 (Ethernet, capture length 262144)`);
@@ -419,7 +432,10 @@ const chown: Command = (args, ctx) => {
     const { node } = locate(ctx, p);
     if (!node) return fail(`chown: cannot access '${p}': ${ENOENT}`);
     if (ctx.user !== 'root') return fail(`chown: changing ownership of '${p}': Operation not permitted`);
-    node.owner = owner.split(':')[0]!;
+    // chown user:group sets both; chown :group only the group.
+    const [user, group] = owner.split(':');
+    if (user) node.owner = user;
+    if (group !== undefined && group !== '') node.group = group;
   }
   return ok();
 };
@@ -598,6 +614,50 @@ export const COMMANDS: Record<string, Command | AsyncCommand> = {
   python: pythonMissing,
   pip: pip3,
   pip3,
+  // Course plan (Linux lessons 1–16): commands added in v1.26.
+  printf,
+  locate: locateCmd,
+  whereis,
+  chgrp,
+  umask,
+  getcap,
+  setcap,
+  top,
+  htop,
+  killall,
+  pkill,
+  service,
+  hostnamectl,
+  printenv,
+  lsblk,
+  mount,
+  at,
+  atq,
+  atrm,
+  dpkg,
+  mousepad,
+  jobs,
+  fg,
+  bg,
+  nohup,
+  sleep,
+  watch,
+  tar,
+  gzip,
+  gunzip,
+  zcat,
+  zip,
+  unzip,
+  '7z': sevenZip,
+  netstat,
+  scp,
+  ssh,
+  'ssh-keygen': sshKeygen,
+  whois,
+  exiftool,
+  md5sum,
+  sha1sum,
+  openssl,
   bash: () => fail('Ishlatilishi: bash SKRIPT.sh   (bu simulyator allaqachon bash ichida ishlaydi)'),
   sh: () => fail('Ishlatilishi: sh SKRIPT.sh'),
   exit: () => ok("Bu simulyator — yopish shart emas. Chiqish uchun sahifadan chiqing."),

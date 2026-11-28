@@ -9,6 +9,10 @@ export interface FsFile {
   mtime?: number;
   /** Symbolic link target (ln -s). Reading the link reads the target. */
   link?: string;
+  /** Group owner when it differs from the owner's own group (chgrp, chown user:group). */
+  group?: string;
+  /** File capabilities as getcap prints them, e.g. "cap_net_raw=ep" (setcap). */
+  caps?: string;
 }
 
 export interface FsDir {
@@ -17,6 +21,7 @@ export interface FsDir {
   mode: number;
   owner: string;
   mtime?: number;
+  group?: string;
 }
 
 /** The date every lab file has unless the lab says otherwise: 16 Nov 2026, 09:00 UTC. */

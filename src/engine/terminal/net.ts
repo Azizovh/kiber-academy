@@ -26,6 +26,10 @@ export interface NetHost {
   mx?: string[];
   txt?: string[];
   ns?: string[];
+  /** Files on the host that scp can fetch (absolute path -> content); uploads land here too. */
+  files?: Record<string, string>;
+  /** The TLS certificate openssl s_client shows (defaults from the host name). */
+  tls?: { subject?: string; issuer?: string; notBefore?: string; notAfter?: string; san?: string[]; protocol?: string };
 }
 
 export interface NetSpec {
@@ -96,7 +100,7 @@ function net(ctx: CmdCtx): NetState {
   return ctx.state.net;
 }
 
-function resolveHost(ctx: CmdCtx, name: string): NetHost | 'self' | null {
+export function resolveHost(ctx: CmdCtx, name: string): NetHost | 'self' | null {
   const n = name.toLowerCase().replace(/\.$/, '');
   if (n === 'localhost' || n === '127.0.0.1' || n === net(ctx).ip || n === ctx.state.host) return 'self';
   return net(ctx).hosts.find((h) => h.ip === n || h.names.includes(n)) ?? null;

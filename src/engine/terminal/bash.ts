@@ -12,6 +12,7 @@
 import { canAccess, getNode, resolvePath } from './fs';
 import type { CmdResult, CustomCommand, ExecResult, ShellState } from './shell';
 import { andThen, each, type Maybe } from './maybe';
+import { addJob, runsUntilStopped } from './jobs';
 
 /* ── lexer ───────────────────────────────────────────────────────── */
 
@@ -302,6 +303,8 @@ interface Pipeline {
 interface AndOr {
   first: Pipeline;
   rest: { op: '&&' | '||'; p: Pipeline }[];
+  /** Ended with `&`: runs as a background job. */
+  bg?: boolean;
 }
 export type List = AndOr[];
 
@@ -364,6 +367,7 @@ export function parse(src: string): List | string {
     while (!atStop(stops)) {
       list.push(parseAndOr(stops));
       const t = peek();
+      if (isOp(t, '&')) list[list.length - 1]!.bg = true;
       if (isOp(t, ';') || isOp(t, '\n') || isOp(t, '&')) {
         pos++;
         skipNl();
@@ -1190,11 +1194,34 @@ function tick(ctx: Ctx, io: Io): Res | null {
   return null;
 }
 
+/** The words of a command as typed, for `jobs`. */
+function cmdText(cmd: Cmd): string {
+  if (cmd.k === 'simple') return [...cmd.assigns.map((a) => `${a.name}=${wordText(a.value)}`), ...cmd.words.map(wordText)].join(' ');
+  return cmd.k === 'cfor' ? 'for ((...))' : cmd.k;
+}
+
+function aoText(ao: AndOr): string {
+  const pipe = (p: Pipeline) => (p.neg ? '! ' : '') + p.cmds.map(cmdText).join(' | ');
+  return [pipe(ao.first), ...ao.rest.map((r) => `${r.op} ${pipe(r.p)}`)].join(' ');
+}
+
+/** `cmd &`: runs now with its output kept for fg; prints "[1] 4243" like bash. */
+function execBackground(ao: AndOr, ctx: Ctx, io: Io): Maybe<Res> {
+  const kept: string[] = [];
+  const sink = lineSink(kept);
+  return andThen(execAndOr(ao, { ...ctx, captured: true }, { ...sink, clear: () => undefined }), () => {
+    const first = ao.first.cmds[0];
+    const argv = first?.k === 'simple' ? first.words.map(wordText) : [];
+    io.out(addJob({ state: ctx.host.state }, aoText(ao), kept.filter(Boolean).join('\n'), runsUntilStopped(argv)));
+    return OK;
+  });
+}
+
 function execList(list: List, ctx: Ctx, io: Io): Maybe<Res> {
   let last: Res = OK;
   return andThen(
     each(list.length, (i) =>
-      andThen(execAndOr(list[i]!, ctx, io), (r) => {
+      andThen(list[i]!.bg ? execBackground(list[i]!, ctx, io) : execAndOr(list[i]!, ctx, io), (r) => {
         last = r;
         if (r.flow) return true;
         if (r.code !== 0 && ctx.errexit.on && ctx.cond === 0) {

@@ -1,4 +1,5 @@
 import { fail, ok, type CmdCtx, type Command } from './shell';
+import { killJob } from './jobs';
 
 /*
  * A small model of a running Linux system: processes, systemd services and listening sockets. Labs describe it in
@@ -67,11 +68,11 @@ export function createSystem(spec: SystemSpec | undefined): SystemState {
   return { procs, services, sockets, nextPid };
 }
 
-function sys(ctx: CmdCtx): SystemState {
+export function sys(ctx: CmdCtx): SystemState {
   return ctx.state.system;
 }
 
-function procName(p: Proc): string {
+export function procName(p: Proc): string {
   const first = p.cmd.split(' ')[0]!;
   return first.slice(first.lastIndexOf('/') + 1).replace(/^\[|\]$/g, '');
 }
@@ -117,7 +118,7 @@ export const pgrep: Command = (args, ctx) => {
 };
 
 /** Stops a process; a service whose main process dies is marked failed (systemd would restart only if told to). */
-function stopProcess(state: SystemState, pid: number): void {
+export function stopProcess(state: SystemState, pid: number): void {
   const victims = new Set([pid]);
   // Children go with their parent, as they would when a service's cgroup is stopped.
   let grew = true;
@@ -137,6 +138,9 @@ function stopProcess(state: SystemState, pid: number): void {
 }
 
 export const kill: Command = (args, ctx) => {
+  // kill %1 ends a background job of this shell (jobs.ts).
+  const job = args.find((a) => /^%\d*$/.test(a));
+  if (job) return killJob(ctx, job);
   const pids = args.filter((a) => /^\d+$/.test(a)).map(Number);
   if (args.includes('-l')) return ok(' 1) SIGHUP\t 2) SIGINT\t 9) SIGKILL\t15) SIGTERM');
   if (!pids.length) return fail('Ishlatilishi: kill [-9] PID   (PID ni ps yoki pgrep bilan toping)');

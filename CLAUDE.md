@@ -11,7 +11,7 @@ Specification: `docs/TZ.md`. Architecture: `docs/ARCHITECTURE.md`. Read both bef
 - In November 2026 the user asked that finished work be committed and pushed to `origin main`
   (`github.com/Azizovh/kiber-academy`) as it lands. End commit messages with the `Co-Authored-By` line your session specifies.
 
-## State (v1.25.0)
+## State (v1.26.0)
 
 Done: the whole platform, the full roadmap (foundation + 4 specialities + career), **full lessons for all six
 foundation stages** (`s0`–`s5`, 52 topics), **the whole SOC / Blue Team track** (`b1`–`b4`, 33 topics:
@@ -222,6 +222,15 @@ or `./f` go to `runScriptFile`), `commands.ts` (file and text basics), `system.t
 systemctl, journalctl, ss — a lab describes them in `ShellInit.system`), `text.ts` (awk, sed, jq, sha256sum subsets).
 Single quotes keep `$` literal, as in bash. Labs may add their own commands (`Lab.commands`, e.g. curl, nmap). Every
 lab and terminal CTF has a scripted solution that the content tests run.
+v1.26 added the course plan's missing commands: `admin.ts` (printf, locate, whereis, chgrp, umask — applied to touch/
+mkdir/redirects, getcap/setcap via `FsFile.caps`, top/htop, killall/pkill, service, hostnamectl, printenv, lsblk, mount,
+at/atq/atrm, dpkg, mousepad), `jobs.ts` (`cmd &` in bash.ts, jobs/fg/bg/kill %n, nohup → nohup.out, sleep, watch — nothing
+runs in parallel; long-running commands stay "Running"), `archive.ts` (tar -czvxtf -C, gzip/gunzip/zcat, zip/unzip,
+7z: magic bytes + Base64 JSON, no real compression), `netextra.ts` (netstat, scp to/from `NetHost.files`, ssh — no remote
+shell, shows first-connection and -L/-R/-D, ssh-keygen), `recon.ts` (whois from `ShellInit.whois`, else only the true
+facts of RFC 2606/5737/1918; exiftool reads PDF /Author ... and `withMeta()` blocks), `crypto.ts` (md5sum/sha1sum via
+`hashes.ts`, checked against Node crypto; openssl dgst/base64/rand — counter-based, replayable — x509/s_client on
+`makeCert()` PEMs). `FsNode.group` is ls -l's group column (chgrp, chown user:group). cat goes on after a missing file.
 Also `files.ts` (ls/grep/find/cp/... with most real flags), `users.ts` (users, cron, apt, env, date, uname), `net.ts`
 (ip, ping, dig, nc, curl, wget on simulated hosts) and `docs.ts`: one entry per command with flag rows and examples,
 used by `help`, `man`, the /buyruqlar page and lab teaching notes. A lab task's `teach: ["cmd", "cmd FLAG"]` shows that

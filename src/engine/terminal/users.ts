@@ -30,7 +30,7 @@ export interface SysInfoSpec {
 
 const DEFAULT_PACKAGES = ['bash', 'coreutils', 'curl', 'grep', 'openssh-server', 'procps', 'python3', 'sudo', 'tar', 'vim-tiny'];
 
-const CATALOG: Record<string, string> = {
+export const CATALOG: Record<string, string> = {
   bash: 'GNU Bourne Again SHell',
   coreutils: 'GNU core utilities (ls, cp, mv, cat...)',
   curl: 'command line tool for transferring data with URL syntax',
@@ -214,7 +214,7 @@ export const passwd: Command = (args, ctx) => {
 export const su: Command = () =>
   fail("su: Authentication failure\n(Simulyatorda boshqa foydalanuvchiga o'tilmaydi va parol so'ralmaydi. Root nomidan bajarish uchun har buyruq oldidan sudo yozing.)");
 
-function info(ctx: CmdCtx): Required<Omit<SysInfoSpec, 'packages'>> {
+export function info(ctx: CmdCtx): Required<Omit<SysInfoSpec, 'packages'>> {
   const s = ctx.state.sysinfo;
   return {
     sessions: s.sessions ?? [{ user: ctx.state.user, tty: 'pts/0', from: '10.10.20.31', login: '10:02', what: '-bash' }],

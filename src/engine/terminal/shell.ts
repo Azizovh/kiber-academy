@@ -40,6 +40,8 @@ export interface ShellInit {
   siem?: SiemSpec;
   /** SQLite database files to create: absolute path -> SQL script (needs loadSql() first; see runtime/sql.ts). */
   sqlite?: Record<string, string>;
+  /** whois answers: domain or IP -> the registry text (documentation ranges and example domains have defaults). */
+  whois?: Record<string, string>;
 }
 
 export interface ShellState {
@@ -65,6 +67,15 @@ export interface ShellState {
   siem?: SiemState;
   /** Shell functions defined in this session (bash.ts). */
   funcs?: Record<string, unknown>;
+  /** File-creation mask (umask); new files get 0666 & ~umask, directories 0777 & ~umask. */
+  umask: number;
+  /** Background jobs started with `cmd &` (jobs.ts). */
+  jobs: { id: number; pid: number; cmd: string; out: string; running: boolean }[];
+  /** Commands queued with `at` (admin.ts). */
+  atJobs: { id: number; when: number; cmd: string; user: string }[];
+  /** Counter behind deterministic "random" values (openssl rand): a replayed lab gives the same bytes. */
+  randCounter: number;
+  whois: Record<string, string>;
   /** Set by the terminal: asks the learner for a line (bash `read`); resolves null on Ctrl+C. */
   requestInput?: (prompt: string) => Promise<string | null>;
   /** Set by the terminal: output of a running line, shown before the line finishes (a script waiting in read). */
@@ -148,6 +159,11 @@ export function createShell(init: ShellInit): ShellState {
     sysinfo: init.sysinfo ?? {},
     packages: createPackages(init.sysinfo),
     vars: {},
+    umask: 0o022,
+    jobs: [],
+    atJobs: [],
+    randCounter: 0,
+    whois: init.whois ?? {},
     ...(init.windows ? { win: createWin(init.windows, user) } : {}),
     ...(init.docker ? { docker: createDocker(init.docker) } : {}),
     ...(init.k8s ? { k8s: createK8s(init.k8s) } : {}),
@@ -242,7 +258,7 @@ function writeRedirect(state: ShellState, redirect: { path: string; append: bool
     existing.content = redirect.append ? existing.content + body : body;
   } else {
     if (!canAccess(parent, state.user, 'w')) return `bash: ${redirect.path}: Permission denied`;
-    parent.children[name] = { type: 'file', content: body, mode: 0o644, owner: state.user };
+    parent.children[name] = { type: 'file', content: body, mode: 0o666 & ~state.umask, owner: state.user };
   }
   return null;
 }
