@@ -626,3 +626,11 @@
   font-size: 0.92rem;
   line-height: 1.6;
 }
+
+/* The question a script asks with `read -p`, before the learner's answer. */
+.term-ask {
+  flex: none;
+  margin-right: 6px;
+  color: #b5c3d4;
+  white-space: pre;
+}

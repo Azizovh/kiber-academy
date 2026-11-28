@@ -456,7 +456,6 @@ export const COURSE_PLAN: PlanModule[] = [
             topics: ['bash-skript'],
             labs: ['bash-skriptlar'],
             tasks: [thm('bashscripting', 'Bash Scripting')],
-            soon: "if/for/while va read 2-bosqichda simulyatorga qo'shiladi",
           }),
           lesson({
             id: 'm1-linux-17',

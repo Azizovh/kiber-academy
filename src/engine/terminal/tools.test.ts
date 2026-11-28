@@ -135,10 +135,10 @@ describe('scripts', () => {
     expect(run(s, 'ls /tmp/zaxira')).toContain('events.json');
   });
 
-  it('says plainly that loops are not simulated', () => {
+  it('runs loops in scripts (bash.ts)', () => {
     const s = shell();
-    run(s, 'echo "for f in *; do echo $f; done" > l.sh');
-    expect(run(s, 'bash l.sh')).toContain("bu simulyatorda if, for");
+    run(s, "echo 'for f in a b; do echo \"f=$f\"; done' > l.sh");
+    expect(run(s, 'bash l.sh')).toBe('f=a\nf=b');
   });
 });
 

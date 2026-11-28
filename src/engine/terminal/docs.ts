@@ -555,7 +555,7 @@ export const DOCS: CommandDoc[] = [
     ['+%F', 'YYYY-MM-DD.', 'date +%F'],
     ['+%T', 'HH:MM:SS.', 'date +%T'],
     ['+%s', 'Unix vaqti (1970 dan beri soniyalar).', 'date +%s'],
-  ], [['cp log.txt log-$(date +%F).txt', "Haqiqiy tizimda fayl nomiga sana qo'shish (simulyatorda $(...) yo'q)"]]),
+  ], [['cp log.txt log-$(date +%F).txt', "Fayl nomiga sana qo'shish: $(...) ichidagi buyruq natijasi o'rniga qo'yiladi"]]),
   d('apt', 'tizim', "Debian/Ubuntu/Kali paket menejeri: dastur o'rnatish va yangilash.", 'apt update | upgrade | install | remove | list | search | show', [
     ['update', "Paketlar ro'yxatini yangilaydi (sudo).", 'sudo apt update'],
     ['upgrade', 'O\'rnatilganlarni yangilaydi — xavfsizlik yamoqlari (sudo).', 'sudo apt upgrade'],
@@ -586,7 +586,7 @@ export const DOCS: CommandDoc[] = [
     ['-e', '\\n (yangi qator) va \\t (tab) ni tushunadi.', 'echo -e "a\\nb"'],
     ['-n', 'Oxirida yangi qator qo\'ymaydi.', 'echo -n salom'],
   ], [['echo "salom" > fayl.txt', 'Faylga yozish (eski mazmun o\'chadi)'], ['echo "yana" >> fayl.txt', "Oxiriga qo'shish"]]),
-  d('bash', 'skript', 'Skriptni bajaradi.', 'bash SKRIPT [ARGUMENTLAR]   yoki   ./SKRIPT', [], [['bash skript.sh', "Bajarish ruxsati shart emas"], ['./skript.sh', 'chmod +x kerak']], "Simulyatorda skript qatorma-qator bajariladi: o'zgaruvchilar, $1..$9, $@, $# bor; if, for, while, $(...) yo'q."),
+  d('bash', 'skript', 'Skriptni bajaradi.', 'bash SKRIPT [ARGUMENTLAR]   yoki   ./SKRIPT', [], [['bash skript.sh', "Bajarish ruxsati shart emas"], ['./skript.sh', 'chmod +x kerak']], "Skriptda: o'zgaruvchilar, $1..$9, $@, $#, $?, if/elif/else, for (ro'yxat va ((i=0; i<5; i++))), while/until, break/continue, funksiyalar (local, return), read, [ ] va [[ ]], $(...), $((...)), ${x:-standart}, ${f%.log}; yo'naltirish > >> < 2> 2>&1 &>. case ... esac va heredoc (<<) hali yo'q."),
   d('export', 'skript', "O'zgaruvchini muhitga qo'shadi.", 'export NOM=QIYMAT', [], [['export LOYIHA=qaydnoma && echo $LOYIHA', 'qaydnoma']]),
   d('unset', 'skript', "O'zgaruvchini o'chiradi.", 'unset NOM', [], [['unset LOYIHA', '']]),
   d('env', 'skript', "Muhit o'zgaruvchilari ro'yxati.", 'env', [], [['env | grep PATH', 'Dasturlar qidiriladigan kataloglar']]),

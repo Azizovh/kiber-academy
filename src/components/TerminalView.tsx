@@ -84,6 +84,39 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
   const runToken = useRef(0);
   // What a running program has printed so far; replaced by the finished output when it ends.
   const [live, setLive] = useState<{ text: string; err: boolean }[]>([]);
+  // A running script waits in `read`: the input line asks for its answer.
+  const [asking, setAsking] = useState<{ prompt: string; resolve: (line: string | null) => void } | null>(null);
+  // Live lines of the running line (python3 output, a script's output before `read`). They can arrive by the
+  // thousand, so they are collected here and rendered at most every 50 ms, keeping the last LIVE_MAX. Refs, not effect
+  // locals: a line starts printing before React has rendered its "running" state, and development mode runs effects
+  // and state updaters twice. (A timer, not requestAnimationFrame: that one never fires in a hidden window.)
+  const pendingLive = useRef<{ text: string; err: boolean }[]>([]);
+  const liveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushLive = () => {
+    if (liveTimer.current) clearTimeout(liveTimer.current);
+    liveTimer.current = null;
+    const add = pendingLive.current.splice(0);
+    if (add.length) setLive((l) => [...l, ...add].slice(-LIVE_MAX));
+  };
+  const pushLive = (text: string, err: boolean) => {
+    pendingLive.current.push({ text, err });
+    liveTimer.current ??= setTimeout(flushLive, 50);
+  };
+  const dropLive = () => {
+    if (liveTimer.current) clearTimeout(liveTimer.current);
+    liveTimer.current = null;
+    pendingLive.current = [];
+    setLive([]);
+  };
+
+  // The machine may be replaced (reset, a lab's shared shell): hook it up to this terminal on every render.
+  shell.current.liveOutput = pushLive;
+  shell.current.requestInput = (prompt) =>
+    new Promise((resolve) => {
+      // What the script printed so far must be on screen before it waits.
+      flushLive();
+      setAsking({ prompt, resolve });
+    });
 
   useEffect(() => {
     body.current?.scrollTo({ top: body.current.scrollHeight });
@@ -92,28 +125,16 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
   useEffect(() => {
     if (!running) {
       setShowBusy(false);
-      setLive([]);
+      dropLive();
       return;
     }
     const t = setTimeout(() => setShowBusy(true), 300);
-    // Lines can arrive by the thousand: collect them and render at most every 50 ms, keeping the last LIVE_MAX.
-    // (A timer, not requestAnimationFrame: that one never fires in a hidden or minimised window.)
-    const pending: { text: string; err: boolean }[] = [];
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const flush = () => {
-      timer = null;
-      const add = pending.splice(0);
-      setLive((l) => [...l, ...add].slice(-LIVE_MAX));
-    };
-    const stop = watchPythonOutput((stream, text) => {
-      pending.push({ text, err: stream === 'err' });
-      timer ??= setTimeout(flush, 50);
-    });
+    const stop = watchPythonOutput((stream, text) => pushLive(text, stream === 'err'));
     return () => {
       clearTimeout(t);
       stop();
-      if (timer) clearTimeout(timer);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running]);
 
   const state = shell.current;
@@ -121,6 +142,8 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
   const reset = () => {
     runToken.current++;
     stopPython();
+    asking?.resolve(null);
+    setAsking(null);
     setRunning(null);
     shell.current = createShell(init());
     lines.current = [];
@@ -139,6 +162,8 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
       return;
     }
     const token = ++runToken.current;
+    // A quick earlier line may have left live lines behind (it finished before React rendered it as running).
+    dropLive();
     setRunning(line);
     let result: ExecResult;
     try {
@@ -161,6 +186,21 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     const history = shell.current!.history;
+    if (asking) {
+      // The script's read gets the typed line; Ctrl+C ends the script, as in a terminal.
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        asking.resolve(value);
+        setAsking(null);
+        setValue('');
+      } else if (e.key === 'c' && e.ctrlKey && !window.getSelection()?.toString()) {
+        e.preventDefault();
+        asking.resolve(null);
+        setAsking(null);
+        setValue('');
+      } else if (e.key === 'Tab' || e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault();
+      return;
+    }
     if (running) {
       // Only Ctrl+C works while a program runs, as in a real terminal.
       if (e.key === 'c' && e.ctrlKey && !window.getSelection()?.toString()) {
@@ -261,6 +301,9 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
         })}
         <div className="term-line">
           <Prompt user={state.user} host={state.host} path={promptPath(state)} ps={!!state.win} />
+          {asking ? (
+            <pre>{running}</pre>
+          ) : (
           <input
             ref={input}
             className="term-input"
@@ -278,6 +321,7 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
             spellCheck={false}
             aria-label="Terminal buyrug'i"
           />
+          )}
         </div>
         {running && live.length > 0 && (
           <pre className="term-out term-live" aria-live="off">
@@ -289,7 +333,25 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
             ))}
           </pre>
         )}
-        {(showBusy || live.length > 0) && running && (
+        {asking && (
+          <div className="term-line">
+            {asking.prompt && <pre className="term-ask">{asking.prompt}</pre>}
+            <input
+              ref={input}
+              className="term-input"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              onKeyDown={onKey}
+              autoFocus
+              autoCapitalize="off"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-label={asking.prompt ? `Skript so'rayapti: ${asking.prompt}` : "Skript javob kutyapti (read)"}
+            />
+          </div>
+        )}
+        {(showBusy || live.length > 0) && running && !asking && (
           <div className="term-busy" role="status">
             <span>Dastur ishlayapti…</span>
             <button type="button" className="term-stop" onClick={() => stopPython()}>

@@ -331,7 +331,7 @@ export const bashScripts: Lab = {
   level: 2,
   intro:
     "Har kuni qo'lda bajariladigan ishni skriptga aylantirish — tizim ma'muri va SOC analitigining asosiy odati. Bu labda loyiha papkasining zaxira nusxasini oladigan skript yozasiz.\n\n" +
-    "Simulyatorda matn muharriri yo'q, shuning uchun skript `echo '...' >> fayl` bilan qatorma-qator yoziladi. Diqqat: **bittalik qo'shtirnoq** ichida `$MANZIL` o'zgarmaydi va faylga aynan shunday yoziladi — bizga aynan shu kerak. Simulyator skriptni qatorma-qator bajaradi: o'zgaruvchilar va `$1` bor, `if`/`for` yo'q.",
+    "Simulyatorda matn muharriri yo'q, shuning uchun skript `echo '...' >> fayl` bilan qatorma-qator yoziladi. Diqqat: **bittalik qo'shtirnoq** ichida `$MANZIL` o'zgarmaydi va faylga aynan shunday yoziladi — bizga aynan shu kerak. Simulyatorda to'liq bash bor: o'zgaruvchilar, `$1`, `if`, `for`, `while`, `read`, funksiyalar va `$(...)` — keyingi mashqlarda ularni ham sinab ko'ring.",
   shell: () => ({
     fs: {
       home: {

@@ -11,7 +11,8 @@ import { createRepos, type GitRepoSpec, type GitState } from './git';
 import type { NpmSpec } from './codesec';
 import { createSiem, type SiemSpec, type SiemState } from '../siem/types';
 import { buildDatabase } from '../runtime/sql';
-import { andThen, each, isPromise, type Maybe } from './maybe';
+import { isPromise, type Maybe } from './maybe';
+import { runScriptFile, runSource, type BashHost } from './bash';
 
 export interface ShellInit {
   fs: FsSpec;
@@ -62,6 +63,12 @@ export interface ShellState {
   git?: GitState;
   npm?: NpmSpec;
   siem?: SiemState;
+  /** Shell functions defined in this session (bash.ts). */
+  funcs?: Record<string, unknown>;
+  /** Set by the terminal: asks the learner for a line (bash `read`); resolves null on Ctrl+C. */
+  requestInput?: (prompt: string) => Promise<string | null>;
+  /** Set by the terminal: output of a running line, shown before the line finishes (a script waiting in read). */
+  liveOutput?: (text: string, err: boolean) => void;
   /** Result sets of the last sqlite3 run (lab checks compare rows, whatever the output mode was). */
   sqliteLast?: { file: string; sql: string; results: SqlResultSet[] };
 }
@@ -79,6 +86,8 @@ export interface CmdResult {
   clear?: boolean;
   /** Output does not end a line (echo -n); the next command in a pipe then gets no trailing newline. */
   noNewline?: boolean;
+  /** The terminal already showed this output while it ran (python3 live output): do not show it live again. */
+  streamed?: boolean;
 }
 
 export interface CmdCtx {
@@ -155,96 +164,19 @@ export function promptPath(state: ShellState): string {
   return state.cwd;
 }
 
-/* ── tokenizer ───────────────────────────────────────────────────────── */
-
-type Token = { kind: 'word'; text: string; quoted: boolean } | { kind: 'op'; text: string };
-
-/** Stands for a `$` that must not be expanded (inside single quotes or escaped as \$). */
-const LITERAL_DOLLAR = '\u0001';
-
-const OPS = ['&&', '>>', '|', '>', ';'];
-
-function tokenize(line: string): Token[] | string {
-  const tokens: Token[] = [];
-  let i = 0;
-  let cur = '';
-  let has = false;
-  let quoted = false;
-  const push = () => {
-    if (has) tokens.push({ kind: 'word', text: cur, quoted });
-    cur = '';
-    has = false;
-    quoted = false;
-  };
-  while (i < line.length) {
-    const ch = line[i]!;
-    if (ch === ' ' || ch === '\t') {
-      push();
-      i++;
-      continue;
-    }
-    if (ch === "'" || ch === '"') {
-      const end = line.indexOf(ch, i + 1);
-      if (end === -1) return "yopilmagan qo'shtirnoq";
-      const body = line.slice(i + 1, end);
-      // Single quotes keep $ literal (awk '{print $1}' depends on it); the marker survives variable expansion.
-      // In double quotes, \$ and \\ are escapes, as in bash.
-      cur +=
-        ch === "'"
-          ? body.replace(/\$/g, LITERAL_DOLLAR)
-          : body.replace(/\\([$\\])/g, (_, c: string) => (c === '$' ? LITERAL_DOLLAR : c));
-      has = true;
-      quoted = true;
-      i = end + 1;
-      continue;
-    }
-    if (ch === '\\' && i + 1 < line.length) {
-      cur += line[i + 1] === '$' ? LITERAL_DOLLAR : line[i + 1];
-      has = true;
-      quoted = true;
-      i += 2;
-      continue;
-    }
-    const op = OPS.find((o) => line.startsWith(o, i));
-    if (op) {
-      push();
-      tokens.push({ kind: 'op', text: op });
-      i += op.length;
-      continue;
-    }
-    cur += ch;
-    has = true;
-    i++;
-  }
-  push();
-  return tokens;
-}
+/* ── globbing ────────────────────────────────────────────────────────── */
 
 function globToRegExp(glob: string): RegExp {
   const src = glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]');
   return new RegExp(`^${src}$`);
 }
 
-/** Expand ~, $VARS (and $1..$9 inside scripts) and * on an unquoted word. */
-function expandWord(state: ShellState, tok: { text: string; quoted: boolean }, positional: string[] = []): string[] {
-  let text = tok.text
-    .replace(/\$(\w+|@|#)/g, (_, name: string) => {
-      if (/^\d+$/.test(name)) return positional[Number(name)] ?? '';
-      if (name === '@') return positional.slice(1).join(' ');
-      if (name === '#') return String(Math.max(0, positional.length - 1));
-      if (name === 'HOME') return state.home;
-      if (name === 'USER') return state.user;
-      if (name === 'PWD') return state.cwd;
-      return state.vars[name] ?? '';
-    })
-    .replaceAll(LITERAL_DOLLAR, '$');
-  if (tok.quoted) return [text];
-  if (text === '~' || text.startsWith('~/')) text = state.home + text.slice(1);
-  if (!/[*?]/.test(text)) return [text];
-
+/** Expands * and ? in the last path component; an unmatched pattern stays as typed, as in bash. */
+function glob(state: ShellState, text: string): string[] {
   const slash = text.lastIndexOf('/');
   const dirPart = slash === -1 ? '' : text.slice(0, slash + 1);
   const pattern = slash === -1 ? text : text.slice(slash + 1);
+  if (!/[*?]/.test(pattern)) return [text];
   const dirNode = getNode(state.root, resolvePath(state.cwd, dirPart || '.', state.home));
   if (!dirNode || dirNode.type !== 'dir') return [text];
   const re = globToRegExp(pattern);
@@ -257,14 +189,7 @@ function expandWord(state: ShellState, tok: { text: string; quoted: boolean }, p
 
 /* ── execution ───────────────────────────────────────────────────────── */
 
-interface Stage {
-  argv: string[];
-  redirect?: { path: string; append: boolean };
-}
-
-/** Scripts may call scripts; a cap keeps a script that runs itself from hanging the page. */
-const MAX_SCRIPT_DEPTH = 5;
-
+/** Runs one simple command: a lab command, a script file, or an entry of COMMANDS. */
 function runArgv(
   state: ShellState,
   argv: string[],
@@ -290,9 +215,9 @@ function runArgv(
     allowAsync,
   };
   if ((name === 'bash' || name === 'sh') && args.length && !args[0]!.startsWith('-')) {
-    return runScript(state, args[0]!, args.slice(1), user, custom, depth, false, allowAsync);
+    return runScriptFile(hostFor(state, custom), args[0]!, args.slice(1), user, depth, false, allowAsync, !piped);
   }
-  if (name.includes('/')) return runScript(state, name, args, user, custom, depth, true, allowAsync);
+  if (name.includes('/')) return runScriptFile(hostFor(state, custom), name, args, user, depth, true, allowAsync, !piped);
   const lab = custom[name];
   if (lab) {
     const res = lab(args, ctx);
@@ -301,62 +226,6 @@ function runArgv(
   const cmd = COMMANDS[name];
   if (!cmd) return fail(`${name}: command not found\n(bunday buyruq yo'q — ro'yxat uchun: help)`, 127);
   return cmd(args, ctx);
-}
-
-/**
- * Runs a shell script line by line. Supported: commands, pipes, redirects, && and ;, NAME=value variables, $1..$9,
- * $@ and $#, comments, exit, set -e. Not supported (said so when met): if, for, while, functions, $(...).
- */
-function runScript(
-  state: ShellState,
-  path: string,
-  args: string[],
-  user: string,
-  custom: Record<string, CustomCommand>,
-  depth: number,
-  direct: boolean,
-  allowAsync: boolean,
-): Maybe<CmdResult> {
-  const abs = resolvePath(state.cwd, path, state.home);
-  const node = getNode(state.root, abs);
-  if (!node) return fail(`bash: ${path}: No such file or directory`, 127);
-  if (node.type === 'dir') return fail(`bash: ${path}: Is a directory`, 126);
-  if (!canAccess(node, user, 'r')) return fail(`bash: ${path}: Permission denied`, 126);
-  // Running ./script needs the execute bit; "bash script" only needs to read it.
-  if (direct && !canAccess(node, user, 'x')) {
-    return fail(`bash: ${path}: Permission denied\n(Bajarish ruxsati yo'q: chmod +x ${path})`, 126);
-  }
-  if (depth >= MAX_SCRIPT_DEPTH) return fail("bash: skriptlar juda chuqur chaqirildi (ehtimol skript o'zini chaqiryapti)");
-
-  const positional = [path, ...args];
-  const out: string[] = [];
-  let code = 0;
-  let stopOnError = false;
-  const lines = node.content.split('\n');
-  const done = each(lines.length, (n) => {
-    const line = lines[n]!.trim();
-    if (!line || line.startsWith('#')) return;
-    if (/^set\s+-e\b/.test(line)) {
-      stopOnError = true;
-      return;
-    }
-    if (/^(if|then|else|elif|fi|for|while|until|do|done|case|esac|function)\b/.test(line) || line.includes('$(')) {
-      out.push(`${path}: ${n + 1}-qator: bu simulyatorda if, for, while, funksiyalar va $(...) yo'q — skript qatorma-qator bajariladi`);
-      code = 2;
-      return true;
-    }
-    const exit = /^exit(?:\s+(\d+))?$/.exec(line);
-    if (exit) {
-      code = Number(exit[1] ?? 0);
-      return true;
-    }
-    return andThen(runLine(state, line, custom, user, positional, depth + 1, allowAsync), (res) => {
-      if (res.output) out.push(res.output);
-      code = res.code;
-      return code !== 0 && stopOnError;
-    });
-  });
-  return andThen(done, () => ({ out: out.join('\n'), code }));
 }
 
 function writeRedirect(state: ShellState, redirect: { path: string; append: boolean }, text: string): string | null {
@@ -378,128 +247,15 @@ function writeRedirect(state: ShellState, redirect: { path: string; append: bool
   return null;
 }
 
-function runPipeline(
-  state: ShellState,
-  stages: Stage[],
-  custom: Record<string, CustomCommand>,
-  user: string,
-  depth: number,
-  allowAsync: boolean,
-): Maybe<CmdResult> {
-  let stdin: string | null = null;
-  let prevNoNewline = false;
-  let errors = '';
-  let last: CmdResult = ok();
-  let early: CmdResult | null = null;
-  const done = each(stages.length, (index) => {
-    const stage = stages[index]!;
-    const piped = index < stages.length - 1 || !!stage.redirect;
-    return andThen(runArgv(state, stage.argv, user, stdin, custom, depth, piped, !!prevNoNewline, allowAsync), (res) => {
-      last = res;
-      if (last.err) errors += (errors ? '\n' : '') + last.err;
-      if (last.clear) {
-        early = last;
-        return true;
-      }
-      if (stage.redirect) {
-        const problem = writeRedirect(state, stage.redirect, last.out);
-        if (problem) {
-          early = fail((errors ? errors + '\n' : '') + problem);
-          return true;
-        }
-        last = { ...last, out: '' };
-      }
-      stdin = last.out;
-      prevNoNewline = !!last.noNewline;
-    });
-  });
-  return andThen(done, () => early ?? { out: last.out, err: errors || undefined, code: last.code });
-}
-
-type WordToken = { kind: 'word'; text: string; quoted: boolean };
-type RawStage = { words: WordToken[]; redirect?: { target: WordToken; append: boolean } };
-
-const ASSIGNMENT = /^([A-Za-z_]\w*)=(.*)$/s;
-
-function runLine(
-  state: ShellState,
-  line: string,
-  custom: Record<string, CustomCommand>,
-  user: string,
-  positional: string[],
-  depth: number,
-  allowAsync: boolean,
-): Maybe<ExecResult> {
-  const tokens = tokenize(line);
-  if (typeof tokens === 'string') return { output: `xato: ${tokens}`, code: 2, clear: false };
-
-  // Split into chains (&&, ;) of pipelines (|) of stages. Words are expanded when their chain runs,
-  // so "A=1; echo $A" already sees the new value.
-  const chains: { stages: RawStage[]; andNext: boolean }[] = [];
-  let stages: RawStage[] = [];
-  let stage: RawStage = { words: [] };
-  const endStage = () => {
-    if (stage.words.length || stage.redirect) stages.push(stage);
-    stage = { words: [] };
+/** What the bash interpreter (bash.ts) needs from this machine. */
+function hostFor(state: ShellState, custom: Record<string, CustomCommand>): BashHost {
+  return {
+    state,
+    custom,
+    runArgv: (argv, user, stdin, depth, piped, stdinNoNewline, allowAsync) => runArgv(state, argv, user, stdin, custom, depth, piped, stdinNoNewline, allowAsync),
+    writeFile: (path, text, append) => writeRedirect(state, { path, append }, text),
+    glob: (pattern) => glob(state, pattern),
   };
-  const endChain = (andNext: boolean) => {
-    endStage();
-    if (stages.length) chains.push({ stages, andNext });
-    stages = [];
-  };
-  for (let i = 0; i < tokens.length; i++) {
-    const tok = tokens[i]!;
-    if (tok.kind === 'word') {
-      stage.words.push(tok);
-      continue;
-    }
-    if (tok.text === '|') {
-      if (!stage.words.length) return { output: "xato: `|` dan oldin buyruq yo'q", code: 2, clear: false };
-      endStage();
-    } else if (tok.text === '>' || tok.text === '>>') {
-      const target = tokens[++i];
-      if (!target || target.kind !== 'word') {
-        return { output: `xato: \`${tok.text}\` dan keyin fayl nomi kerak`, code: 2, clear: false };
-      }
-      stage.redirect = { target, append: tok.text === '>>' };
-    } else {
-      endChain(tok.text === '&&');
-    }
-  }
-  endChain(false);
-
-  const parts: string[] = [];
-  let code = 0;
-  let clear = false;
-  const done = each(chains.length, (i) => {
-    const chain = chains[i]!;
-    const first = chain.stages[0]!;
-    const assign =
-      chain.stages.length === 1 && first.words.length === 1 && !first.redirect ? ASSIGNMENT.exec(first.words[0]!.text) : null;
-    if (assign) {
-      state.vars[assign[1]!] = expandWord(state, { text: assign[2]!, quoted: true }, positional)[0] ?? '';
-      code = 0;
-      return;
-    }
-    const expanded: Stage[] = chain.stages.map((s) => ({
-      argv: s.words.flatMap((w) => expandWord(state, w, positional)),
-      redirect: s.redirect
-        ? { path: expandWord(state, s.redirect.target, positional)[0]!, append: s.redirect.append }
-        : undefined,
-    }));
-    return andThen(runPipeline(state, expanded, custom, user, depth, allowAsync), (res) => {
-      code = res.code;
-      if (res.clear) {
-        clear = true;
-        parts.length = 0;
-        return;
-      }
-      if (res.err) parts.push(res.err);
-      if (res.out) parts.push(res.out);
-      return chain.andNext && code !== 0;
-    });
-  });
-  return andThen(done, () => ({ output: parts.join('\n'), code, clear }));
 }
 
 function startLine(state: ShellState, line: string, custom: Record<string, CustomCommand>, allowAsync: boolean): Maybe<ExecResult> {
@@ -507,7 +263,7 @@ function startLine(state: ShellState, line: string, custom: Record<string, Custo
   if (!trimmed) return { output: '', code: 0, clear: false };
   state.history.push(trimmed);
   if (state.win) return runPsLine(state, trimmed);
-  return runLine(state, trimmed, custom, state.user, [], 0, allowAsync);
+  return runSource(hostFor(state, custom), trimmed, { user: state.user, allowAsync });
 }
 
 /** Execute one command line; mutates `state`. Synchronous: a command that would have to wait (python3) refuses. */

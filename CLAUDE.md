@@ -11,7 +11,7 @@ Specification: `docs/TZ.md`. Architecture: `docs/ARCHITECTURE.md`. Read both bef
 - In November 2026 the user asked that finished work be committed and pushed to `origin main`
   (`github.com/Azizovh/kiber-academy`) as it lands. End commit messages with the `Co-Authored-By` line your session specifies.
 
-## State (v1.24.0)
+## State (v1.25.0)
 
 Done: the whole platform, the full roadmap (foundation + 4 specialities + career), **full lessons for all six
 foundation stages** (`s0`–`s5`, 52 topics), **the whole SOC / Blue Team track** (`b1`–`b4`, 33 topics:
@@ -213,8 +213,12 @@ lesson was rewritten without it. Practical consequences:
 
 ## Terminal simulator
 
-`src/engine/terminal/`: `shell.ts` (tokenizer, pipes, redirects, && and ;, NAME=value, scripts via `bash f` or `./f`
-with $1..$9), `commands.ts` (file and text basics), `system.ts` (processes, systemd services, sockets: ps, pgrep, kill,
+`src/engine/terminal/`: `bash.ts` (v1.25: lexer → AST → maybe-async interpreter: lists ; && ||, pipelines, redirects
+> >> < 2> 2>&1 >&2 &> /dev/null, quoting, $VAR ${VAR:-x} ${#x} ${x%pat} ${x#pat} ${x/a/b}, $(...) and backticks,
+$((...)) and ((...)), globbing and word splitting, if/elif/else, for (list and C-style), while/until, break/continue,
+functions with local/return, { } and ( ), builtins [ test [[ read shift set source; `set -e`; a step budget against
+endless loops), `shell.ts` (runArgv, redirect writing, globbing, `execLine` sync / `execLineAsync`; scripts via `bash f`
+or `./f` go to `runScriptFile`), `commands.ts` (file and text basics), `system.ts` (processes, systemd services, sockets: ps, pgrep, kill,
 systemctl, journalctl, ss — a lab describes them in `ShellInit.system`), `text.ts` (awk, sed, jq, sha256sum subsets).
 Single quotes keep `$` literal, as in bash. Labs may add their own commands (`Lab.commands`, e.g. curl, nmap). Every
 lab and terminal CTF has a scripted solution that the content tests run.
@@ -320,7 +324,12 @@ python3 stay synchronous. `execLine` is sync and python3 refuses there (also und
 `execLineAsync` is what the terminal and `runLabLine` use. A lab task's `check`/`feedback` may return a Promise (only
 `pyCases` does); exam checks stay synchronous. Live output: python3 passes `live` when its output goes to the screen
 (`!ctx.piped`), and the terminal shows those lines while the program runs (`watchPythonOutput`, flushed by a 50 ms timer —
-`requestAnimationFrame` never fires in a hidden pane or a minimised window); the finished output then replaces them. **Never export a function named `then` from a module**: dynamic
+`requestAnimationFrame` never fires in a hidden pane or a minimised window); the finished output then replaces them.
+The same live channel (`ShellState.liveOutput`, set by TerminalView) shows a running line's own output, so a script's
+question is visible while `read` waits; `read` asks through `ShellState.requestInput` (TerminalView shows an input
+line; Ctrl+C ends the script). Lab checks use sync `execLine`, which neither streams nor asks. Replays of saved lab
+runs happen before TerminalView mounts, so a journaled `read` gets EOF. LabPage replays a run once per page: React
+development mode mounts effects twice, and two concurrent replays doubled every `>>` line. **Never export a function named `then` from a module**: dynamic
 `import()` treats the module as a Promise and every test suite failed to load. Electron runs the worker from `file://`
 (checked with a hidden window in v1.21). In the browser Pyodide is
 served from `public/pyodide`, which `scripts/copy-runtimes.mjs` fills from `node_modules/pyodide` before
@@ -397,7 +406,8 @@ files the way the editor would: `edit(path, content)` and `editFn(path, func, bo
 - Python in the browser has no network (socket, requests): those lesson parts are still practised on the learner's
   own machine. python3 has no stdin. A screen-bound line inside a script that is itself piped (`bash x.sh | grep`)
   still shows its raw lines live until the run ends.
-- Script support is linear on purpose: no if/for/while/functions/$(...); the shell says so when it meets them.
+- bash.ts (v1.25) has no case ... esac, heredocs (<<), arrays, here-strings or job control; it says so. Endless loops stop
+  after 10 000 iterations / 20 000 commands per line.
 - OWASP Top 10 follows the 2025 edition since v1.22 (checked against top10.owasp.org/2025 in November 2026: A01 Broken
   Access Control incl. SSRF, A02 Security Misconfiguration, A03 Software Supply Chain Failures, A04 Cryptographic Failures,
   A05 Injection, A06 Insecure Design, A07 Authentication Failures, A08 Software or Data Integrity Failures, A09 Security

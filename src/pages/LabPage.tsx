@@ -113,10 +113,14 @@ function LabRun({ lab }: { lab: Lab }) {
   const [runId, setRunId] = useState(0);
   const desktop = window.matchMedia('(min-width: 1001px)').matches;
 
+  // The replay runs once per page: React's development mode mounts effects twice, and two replays on one machine
+  // interleave (every >> line came back doubled).
+  const replay = useRef<Promise<string[]> | null>(null);
   useEffect(() => {
     if (!saved) return;
     let alive = true;
-    void replayJournal(shellRef.current!, saved.journal, lab.commands).then((lines) => {
+    replay.current ??= replayJournal(shellRef.current!, saved.journal, lab.commands);
+    void replay.current.then((lines) => {
       if (!alive) return;
       linesRef.current = lines;
       journalRef.current = [...saved.journal];
