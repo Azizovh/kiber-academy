@@ -11,7 +11,7 @@ Specification: `docs/TZ.md`. Architecture: `docs/ARCHITECTURE.md`. Read both bef
 - In November 2026 the user asked that finished work be committed and pushed to `origin main`
   (`github.com/Azizovh/kiber-academy`) as it lands. End commit messages with the `Co-Authored-By` line your session specifies.
 
-## State (v1.30.0)
+## State (v1.31.0)
 
 Done: the whole platform, the full roadmap (foundation + 4 specialities + career), **full lessons for all six
 foundation stages** (`s0`–`s5`, 52 topics), **the whole SOC / Blue Team track** (`b1`–`b4`, 33 topics:
@@ -195,7 +195,7 @@ lesson was rewritten without it. Practical consequences:
   JavaScript labs (v1.30: `labs/codePlan.ts` web01-html-css, js01-javascript; group `dasturlash-reja`).
   Remaining (user decisions, 2026-11-28): real PHP via WebAssembly with a PHP lab (m0-php still has its `soon`;
   checked 2026-11-29: npm `php-wasm` 0.2.0 is ~95 MB unpacked, `@php-wasm/node` 3.1.66 ~31 MB plus `@php-wasm/web`
-  for the browser — load it on demand like Pyodide, in a worker); glossary entries for every plan term (80 added 2026-11-29 under the "v1.31" comment in glossary.ts; continue there). When a phase adds a lab, link it from the
+  for the browser — load it on demand like Pyodide, in a worker); glossary entries for every plan term (129 added 2026-11-29 under the "v1.31" comment in glossary.ts, 551 in all; modules 2–6 as concepts with defences only). When a phase adds a lab, link it from the
   lesson and drop the lesson's `soon`.
 
 ## Accounts and cloud sync (v1.8.0)
