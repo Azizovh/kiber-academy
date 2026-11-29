@@ -29,6 +29,7 @@ import { prAccess, prMail, prWindows } from './protoPlan';
 import { osDomain, osMetadata, osPeople, osShodan } from './osintPlan';
 import { rkNotebook, rkScan, rkWeb } from './reconPlan';
 import { cdHtml, cdJs } from './codePlan';
+import { cdPhp } from './phpPlan';
 
 export interface LabGroup {
   id: string;
@@ -50,7 +51,7 @@ export const LAB_GROUPS: LabGroup[] = [
     id: 'dasturlash-reja',
     title: "Dasturlash poydevori: kurs rejasi bo'yicha",
     text: "O'quv markazi rejasining 0-bosqichi: HTML va CSS, JavaScript (node) va PHP — kod o'qish va zaiflik qayerdan kelishini tushunish.",
-    labs: [cdHtml, cdJs],
+    labs: [cdHtml, cdJs, cdPhp],
   },
   {
     id: 'osint-reja',

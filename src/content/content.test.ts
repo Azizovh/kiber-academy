@@ -14,12 +14,13 @@ import { LESSON_SOURCES, getLesson, lessonIds } from './lessonsEager';
 import META from 'virtual:lesson-meta';
 import { loadSql } from '../engine/runtime/sql';
 import { loadPython } from '../engine/runtime/python';
+import { loadPhp } from '../engine/runtime/php';
 import { EXAMS } from './exams';
 import { drawAttempt, EXAM_RULES } from '../engine/exam';
 import { COURSE_PLAN, PLAN_LESSONS, PLAN_TASKS } from './coursePlan';
 
 // Labs with SQLite databases or Python need their WebAssembly runtimes before their shells are created.
-await Promise.all([loadSql(), loadPython()]);
+await Promise.all([loadSql(), loadPython(), loadPhp()]);
 
 function duplicates(ids: string[]): string[] {
   return ids.filter((id, i) => ids.indexOf(id) !== i);
@@ -152,7 +153,7 @@ describe('terminal labs', () => {
       }
       expect(await task.check(ctx), `${task.id}: "${task.solution.join(' ; ')}"`).toBe(true);
     }
-  });
+  }, 30_000);
 });
 
 // A reload in the middle of a lab replays the saved journal on a fresh machine. The journal has the same form as the
@@ -169,7 +170,7 @@ describe('saved lab runs', () => {
       for (const line of task.solution) ctx = await runLabLine(state, line, lines, lab.commands);
       expect(await task.check(ctx), `${task.id}: "${task.solution.join(' ; ')}"`).toBe(true);
     }
-  });
+  }, 30_000);
 });
 
 // The training centre's plan (Kurs rejasi): every lesson must lead somewhere real.

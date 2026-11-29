@@ -14,7 +14,8 @@ export default defineConfig({
     // the JSPI build and the intl extension.
     alias: { 'php-wasm-8-3': fileURLToPath(new URL('./node_modules/@php-wasm/web-8-3/asyncify/php_8_3.js', import.meta.url)) },
   },
-  optimizeDeps: { exclude: ['@php-wasm/universal', '@php-wasm/web-8-3'] },
+  // Not pre-bundled: its wasm is found relative to the loader file (new URL('./8_3_36/...', import.meta.url)).
+  optimizeDeps: { exclude: ['@php-wasm/web-8-3'] },
   // The Python worker loads Pyodide with a dynamic import, which needs a module worker.
   worker: { format: 'es' },
   test: {

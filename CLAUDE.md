@@ -11,7 +11,7 @@ Specification: `docs/TZ.md`. Architecture: `docs/ARCHITECTURE.md`. Read both bef
 - In November 2026 the user asked that finished work be committed and pushed to `origin main`
   (`github.com/Azizovh/kiber-academy`) as it lands. End commit messages with the `Co-Authored-By` line your session specifies.
 
-## State (v1.31.0)
+## State (v1.32.0)
 
 Done: the whole platform, the full roadmap (foundation + 4 specialities + career), **full lessons for all six
 foundation stages** (`s0`–`s5`, 52 topics), **the whole SOC / Blue Team track** (`b1`–`b4`, 33 topics:
@@ -20,7 +20,7 @@ certification), **the Career stage** (`k1-karyera`, 8 topics, written for all tr
 track** (`a1`–`a4`, 28 topics) and **the whole Cloud track** (`c1`–`c4`, 24 topics: servers and networks, AWS,
 IAM, cloud network and data protection, monitoring, misconfigurations, CSPM, secrets, Docker, Kubernetes,
 Terraform, IaC scanning, cloud IR, zero trust, compliance, portfolio, certification). **Pentest is partial by
-decision** (19 topics written: all of `p1` (10) and `p4` (6), plus three `p2` topics — see "Content boundaries"). 71 labs (10–29 tasks each, last one a `challenge`; 2 for the plan's HTML/CSS and JavaScript lessons; 17 follow the course plan's Linux lessons one to one, 9 its network and protocol lessons, 7 its OSINT and recon lessons; three are PowerShell on Windows, three traffic
+decision** (19 topics written: all of `p1` (10) and `p4` (6), plus three `p2` topics — see "Content boundaries"). 72 labs (10–29 tasks each, last one a `challenge`; 3 for the plan's HTML/CSS, JavaScript and PHP lessons; 17 follow the course plan's Linux lessons one to one, 9 its network and protocol lessons, 7 its OSINT and recon lessons; three are PowerShell on Windows, three traffic
 analysis, three Docker/Kubernetes, three Git/code security, two SIEM labs, three detection labs: Sigma with terminal + SIEM tabs, Zeek/Suricata, YARA, two SQL labs and four Python labs with terminal + code editor), 61 CTF challenges (Linux admin, Windows, traffic,
 containers, git, SOC logs, SIEM, SQL, Python, AppSec, Cloud included), glossary, interview bank (68 questions: general 12, Pentest 15, SOC 15, AppSec 14, Cloud 12). Final exams (v1.19–v1.20):
 one per track — Foundation, SOC, AppSec, Cloud and Pentest (written part only) — see "Exams".
@@ -192,10 +192,10 @@ lesson was rewritten without it. Practical consequences:
   lab-only stand-ins `qidir` (search operators), `subfinder`, `theharvester`, `sherlock`, `shodan`, `searchsploit` —
   real CVEs with their real affected ranges, no exploit code — and `crt.example`/`breach.example`/`pwned.example`
   hosts; `labs/reconPlan.ts` rk01–rk03 on 10.10.40.0/24 under a written scope; group `osint-reja`), HTML/CSS and
-  JavaScript labs (v1.30: `labs/codePlan.ts` web01-html-css, js01-javascript; group `dasturlash-reja`).
-  Remaining (user decisions, 2026-11-28): real PHP via WebAssembly with a PHP lab (m0-php still has its `soon`;
-  checked 2026-11-29: npm `php-wasm` 0.2.0 is ~95 MB unpacked, `@php-wasm/node` 3.1.66 ~31 MB plus `@php-wasm/web`
-  for the browser — load it on demand like Pyodide, in a worker); glossary entries for every plan term (129 added 2026-11-29 under the "v1.31" comment in glossary.ts, 551 in all; modules 2–6 as concepts with defences only). When a phase adds a lab, link it from the
+  JavaScript labs (v1.30: `labs/codePlan.ts` web01-html-css, js01-javascript; group `dasturlash-reja`), real PHP and
+  its lab (v1.32: `labs/phpPlan.ts` php01-php, hidden tests through `phpCases` in that file). All eight phases are done.
+  Glossary: 129 plan terms added 2026-11-29 under the "v1.31" comment in glossary.ts (551 in all; modules 2–6 as
+  concepts with defences only). When a phase adds a lab, link it from the
   lesson and drop the lesson's `soon`.
 
 ## Accounts and cloud sync (v1.8.0)
@@ -373,6 +373,17 @@ after the body, fake `setTimeout` callbacks run afterwards in delay order. conso
 top-level values one entry per line). No ES modules. Hidden tests: `labs/jsHelpers.ts` `jsCases(file, fn, [[args,
 expected]])`, like pyCases. Vite dev pitfall met here: two quick writes to commands.ts left the browser on a stale
 cached module (`COMMANDS.node` undefined) — restart the dev server when a new command is missing only in the browser.
+
+**PHP** (v1.32, `runtime/php.ts`, `phpCore.ts`, `php.worker.ts`, `terminal/phpCmd.ts`): real PHP 8.3 from php-wasm —
+`@php-wasm/universal` + the asyncify build of `@php-wasm/web-8-3` (alias `php-wasm-8-3` in vite.config.ts, so only one
+~18 MB wasm lands in dist; the package index would add the JSPI build and the intl extension) in a module Web Worker;
+`@php-wasm/node-8-3` (dev dependency) runs the same code in-process for tests. A PHP instance can run `php` only once,
+so every run builds a fresh one (~0.2 s), mirrors the lab's files in (python.ts `snapshot`/`applyChanges`), runs
+`php -d log_errors=0 -d html_errors=0 ...` and reports changed files. php-wasm ignores max_execution_time: the page
+terminates the worker after PHP_TIME_LIMIT (10 s) or on Ctrl+C and starts a new one. `php FILE|-r|-l|-f|-v`; `-S` and
+the interactive mode explain themselves. A lab lists `runtimes: ['php']`. Lab solve tests have a 30 s timeout because
+PHP checks run PHP. Checked in the dev server's browser (worker mode, endless loop stopped at 10 s); not yet checked in
+Electron.
 
 **Python** (v1.18, worker since v1.21): Pyodide (CPython 3.14 in WebAssembly, ~13 MB) runs in a Web Worker
 (`runtime/python.worker.ts`); `runtime/python.ts` is the page-side facade, `runtime/pyCore.ts` the code next to Pyodide
