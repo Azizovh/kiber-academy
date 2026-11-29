@@ -28,6 +28,7 @@ import { ntHttp, ntTls, ntTunnel } from './netPlanB';
 import { prAccess, prMail, prWindows } from './protoPlan';
 import { osDomain, osMetadata, osPeople, osShodan } from './osintPlan';
 import { rkNotebook, rkScan, rkWeb } from './reconPlan';
+import { cdHtml, cdJs } from './codePlan';
 
 export interface LabGroup {
   id: string;
@@ -44,6 +45,12 @@ export const LAB_GROUPS: LabGroup[] = [
     title: "Linux: kurs rejasi bo'yicha (17 dars)",
     text: "O'quv markazi rejasining 1-modul Linux darslari: har darsga bitta lab, darsdagi har bir buyruq va termin amalda.",
     labs: [lxNavigation, lxFiles, lxView, lxPackages, lxRedirect, lxText, lxSearch, lxUsers, lxPerms, lxProcs, lxSystem, lxCron, lxNetwork, lxTransfer, lxEncoding, lxBash, lxFinal],
+  },
+  {
+    id: 'dasturlash-reja',
+    title: "Dasturlash poydevori: kurs rejasi bo'yicha",
+    text: "O'quv markazi rejasining 0-bosqichi: HTML va CSS, JavaScript (node) va PHP — kod o'qish va zaiflik qayerdan kelishini tushunish.",
+    labs: [cdHtml, cdJs],
   },
   {
     id: 'osint-reja',

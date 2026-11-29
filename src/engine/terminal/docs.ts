@@ -683,6 +683,12 @@ export const DOCS: CommandDoc[] = [
     ['-e', '\\n (yangi qator) va \\t (tab) ni tushunadi.', 'echo -e "a\\nb"'],
     ['-n', 'Oxirida yangi qator qo\'ymaydi.', 'echo -n salom'],
   ], [['echo "salom" > fayl.txt', 'Faylga yozish (eski mazmun o\'chadi)'], ['echo "yana" >> fayl.txt', "Oxiriga qo'shish"]]),
+  d('node', 'skript', "JavaScript'ni serverda (Node.js) bajaradi. Bu yerda: require('fs') lab fayllarini o'qiydi/yozadi, fetch() lab serverlariga so'rov yuboradi, process.argv — argumentlar.", 'node FAYL.js [ARGUMENTLAR]   yoki   node -e "KOD"', [
+    ['FAYL', 'Fayldagi dasturni bajaradi.', 'node app.js'],
+    ['-e', 'Bir qatorli kod.', 'node -e "console.log(2 ** 10)"'],
+    ['-p', "Ifodani hisoblab, natijani chiqaradi.", 'node -p "[1, 2, 3].map(x => x * 2)"'],
+    ['--version', 'Node versiyasi.', 'node --version'],
+  ], [['node tahlil.js access.log', "Skriptga fayl nomini argument qilib berish (process.argv[2])"]], "Simulyatsiya: modullar faqat fs, path va o'z fayllaringiz (require('./fayl.js'), module.exports); import/export yo'q. Cheksiz sikl 3 soniyadan keyin to'xtatiladi. window/document yo'q — DOM brauzerda bo'ladi."),
   d('bash', 'skript', 'Skriptni bajaradi.', 'bash SKRIPT [ARGUMENTLAR]   yoki   ./SKRIPT', [], [['bash skript.sh', "Bajarish ruxsati shart emas"], ['./skript.sh', 'chmod +x kerak']], "Skriptda: o'zgaruvchilar, $1..$9, $@, $#, $?, if/elif/else, for (ro'yxat va ((i=0; i<5; i++))), while/until, break/continue, funksiyalar (local, return), read, [ ] va [[ ]], $(...), $((...)), ${x:-standart}, ${f%.log}; yo'naltirish > >> < 2> 2>&1 &>. case ... esac va heredoc (<<) hali yo'q."),
   d('read', 'skript', "Klaviaturadan (yoki fayldan) bir qator o'qib, o'zgaruvchiga yozadi.", 'read [-p SAVOL] [-r] NOM...', [
     ['-p SAVOL', "Avval savolni chiqaradi, keyin javobni kutadi.", "read -p 'Ismingiz: ' ism"],

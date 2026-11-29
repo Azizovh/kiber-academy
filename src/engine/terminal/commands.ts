@@ -72,6 +72,7 @@ import { netstat, scp, ssh, sshKeygen } from './netextra';
 import { exiftool, whois } from './recon';
 import { ipcalc, ldapsearch, nmap, smbclient, snmpwalk } from './services';
 import { ffuf, fping, gobuster, nikto, whatweb } from './webrecon';
+import { node } from './nodeCmd';
 import { md5sum, openssl, sha1sum } from './crypto';
 import { crontabEdit, less, nano, vim } from './screens';
 
@@ -571,6 +572,7 @@ export const COMMANDS: Record<string, Command | AsyncCommand> = {
   ffuf,
   gobuster,
   fping,
+  node,
   wget,
   hostname: (_a, ctx) => ok(ctx.state.host),
   uname,
