@@ -195,7 +195,7 @@ lesson was rewritten without it. Practical consequences:
   JavaScript labs (v1.30: `labs/codePlan.ts` web01-html-css, js01-javascript; group `dasturlash-reja`).
   Remaining (user decisions, 2026-11-28): real PHP via WebAssembly with a PHP lab (m0-php still has its `soon`;
   checked 2026-11-29: npm `php-wasm` 0.2.0 is ~95 MB unpacked, `@php-wasm/node` 3.1.66 ~31 MB plus `@php-wasm/web`
-  for the browser — load it on demand like Pyodide, in a worker); glossary entries for every plan term. When a phase adds a lab, link it from the
+  for the browser — load it on demand like Pyodide, in a worker); glossary entries for every plan term (80 added 2026-11-29 under the "v1.31" comment in glossary.ts; continue there). When a phase adds a lab, link it from the
   lesson and drop the lesson's `soon`.
 
 ## Accounts and cloud sync (v1.8.0)
