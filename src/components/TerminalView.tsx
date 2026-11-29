@@ -273,7 +273,7 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
   const closeScreen = (saved: string | null) => {
     screen?.resolve(saved);
     setScreen(null);
-    requestAnimationFrame(() => input.current?.focus());
+    setTimeout(() => input.current?.focus(), 0);
   };
 
   return (

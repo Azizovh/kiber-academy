@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { ScreenRequest } from '../engine/terminal/screens';
 
 /*
@@ -15,93 +15,148 @@ interface Props {
 
 const lineCount = (t: string) => (t === '' ? 0 : t.replace(/\n$/, '').split('\n').length);
 
+/** The character a key stands for; some layouts and tools report Shift+; and Shift+g instead of ":" and "G". */
+function keyOf(e: KeyboardEvent): string {
+  if (e.shiftKey && (e.key === ";" || e.code === "Semicolon")) return ":";
+  if (e.shiftKey && e.key.length === 1 && /[a-z]/.test(e.key)) return e.key.toUpperCase();
+  return e.key;
+}
+
+/** A shortcut as a button: phones have no Ctrl or Esc key. It keeps the focus where typing goes. */
+function ScreenKey({ label, name, act, refocus }: { label: string; name: string; act: () => unknown; refocus: () => unknown }) {
+  return (
+    <button
+      type="button"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => {
+        act();
+        refocus();
+      }}
+    >
+      <b>{label}</b> {name}
+    </button>
+  );
+}
+
 function Nano({ req, onDone }: Props) {
-  const [text, setText] = useState(req.content);
-  const [saved, setSaved] = useState<string | null>(null);
-  const [lastSaved, setLastSaved] = useState(req.content);
+  const [text, setTextState] = useState(req.content);
   const [status, setStatus] = useState(req.exists ? `[ Read ${lineCount(req.content)} lines ]` : '[ New File ]');
   const [asking, setAskingState] = useState(false);
-  // Ctrl+X then Y can arrive before React renders the question.
+  const [lastSaved, setLastSaved] = useState(req.content);
+  // Keys can arrive before React renders (Ctrl+X then Y), so the state that key handling reads lives in refs.
+  const textRef = useRef(req.content);
   const askingRef = useRef(false);
+  const savedRef = useRef<string | null>(null);
+  const lastSavedRef = useRef(req.content);
+  const cutRef = useRef('');
+  const caret = useRef<number | null>(null);
+  const area = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => area.current?.focus(), []);
+  useLayoutEffect(() => {
+    if (caret.current !== null && area.current) area.current.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  });
+  const setText = (t: string) => {
+    textRef.current = t;
+    setTextState(t);
+  };
   const setAsking = (v: boolean) => {
     askingRef.current = v;
     setAskingState(v);
   };
-  const [cut, setCut] = useState('');
-  const area = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => area.current?.focus(), []);
-  const modified = text !== lastSaved;
+  const refocus = () => area.current?.focus();
 
   const write = () => {
+    const t = textRef.current;
     if (req.readOnly) {
       setStatus(`[ Error writing ${req.name}: Permission denied ]`);
       return false;
     }
-    setSaved(text);
-    setLastSaved(text);
-    setStatus(`[ Wrote ${lineCount(text)} line${lineCount(text) === 1 ? '' : 's'} ]`);
+    savedRef.current = t;
+    lastSavedRef.current = t;
+    setLastSaved(t);
+    setStatus(`[ Wrote ${lineCount(t)} line${lineCount(t) === 1 ? '' : 's'} ]`);
     return true;
   };
+  const exit = () => {
+    if (textRef.current !== lastSavedRef.current) setAsking(true);
+    else onDone(savedRef.current);
+  };
+  const answer = (k: 'y' | 'n' | 'cancel') => {
+    if (k === 'y') {
+      if (write()) onDone(textRef.current);
+      else setAsking(false);
+    } else if (k === 'n') onDone(savedRef.current);
+    else {
+      setAsking(false);
+      setStatus('[ Cancelled ]');
+    }
+  };
+  // ^K cuts the current line, ^U pastes it back.
+  const cutLine = () => {
+    const el = area.current!;
+    const t = textRef.current;
+    const start = t.lastIndexOf('\n', el.selectionStart - 1) + 1;
+    const endNl = t.indexOf('\n', el.selectionStart);
+    const end = endNl === -1 ? t.length : endNl + 1;
+    cutRef.current = t.slice(start, end);
+    setText(t.slice(0, start) + t.slice(end));
+    caret.current = start;
+  };
+  const paste = () => {
+    const el = area.current!;
+    const t = textRef.current;
+    const at = el.selectionStart;
+    setText(t.slice(0, at) + cutRef.current + t.slice(at));
+    caret.current = at + cutRef.current.length;
+  };
+  const help = () => setStatus('Yordam: ^O saqlash · ^X chiqish · ^K qatorni kesish · ^U joylash');
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (askingRef.current) {
       e.preventDefault();
       const k = e.key.toLowerCase();
-      if (k === 'y') {
-        if (write()) onDone(text);
-        else setAsking(false);
-      } else if (k === 'n') onDone(saved);
-      else if (k === 'c' && e.ctrlKey) {
-        setAsking(false);
-        setStatus('[ Cancelled ]');
-      }
+      if (k === 'y' || k === 'n') answer(k);
+      else if (k === 'c' && e.ctrlKey) answer('cancel');
       return;
     }
     if (!e.ctrlKey) return;
-    const k = e.key.toLowerCase();
-    if (k === 'o') {
+    const actions: Record<string, () => unknown> = { o: write, x: exit, k: cutLine, u: paste, g: help };
+    const act = actions[e.key.toLowerCase()];
+    if (act) {
       e.preventDefault();
-      write();
-    } else if (k === 'x') {
-      e.preventDefault();
-      if (modified) setAsking(true);
-      else onDone(saved);
-    } else if (k === 'k') {
-      // ^K cuts the current line, ^U pastes it back.
-      e.preventDefault();
-      const el = e.currentTarget;
-      const start = text.lastIndexOf('\n', el.selectionStart - 1) + 1;
-      const endNl = text.indexOf('\n', el.selectionStart);
-      const end = endNl === -1 ? text.length : endNl + 1;
-      setCut(text.slice(start, end));
-      setText(text.slice(0, start) + text.slice(end));
-      requestAnimationFrame(() => el.setSelectionRange(start, start));
-    } else if (k === 'u') {
-      e.preventDefault();
-      const el = e.currentTarget;
-      const at = el.selectionStart;
-      setText(text.slice(0, at) + cut + text.slice(at));
-    } else if (k === 'g') {
-      e.preventDefault();
-      setStatus('Yordam: ^O saqlash · ^X chiqish · ^K qatorni kesish · ^U joylash');
+      act();
     }
   };
+
+  // On a phone there is no Ctrl key: the shortcut bar is made of buttons.
+  const key = (label: string, name: string, act: () => unknown) => <ScreenKey key={label} label={label} name={name} act={act} refocus={refocus} />;
 
   return (
     <div className="term-screen nano" role="dialog" aria-label={`nano: ${req.name}`}>
       <div className="screen-bar">
         <span>GNU nano 7.2</span>
         <span>{req.name}</span>
-        <span>{modified ? 'Modified' : ''}</span>
+        <span>{text !== lastSaved ? 'Modified' : ''}</span>
       </div>
       <textarea ref={area} className="screen-text" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} spellCheck={false} aria-label="Fayl matni" />
       <div className="screen-status">{asking ? 'Save modified buffer?  Y Yes   N No   ^C Cancel' : status}</div>
       <div className="screen-keys">
-        <span><b>^G</b> Help</span>
-        <span><b>^O</b> Write Out</span>
-        <span><b>^K</b> Cut</span>
-        <span><b>^U</b> Paste</span>
-        <span><b>^X</b> Exit</span>
+        {asking ? (
+          <>
+            {key('Y', 'Yes', () => answer('y'))}
+            {key('N', 'No', () => answer('n'))}
+            {key('^C', 'Cancel', () => answer('cancel'))}
+          </>
+        ) : (
+          <>
+            {key('^G', 'Help', help)}
+            {key('^O', 'Write Out', write)}
+            {key('^K', 'Cut', cutLine)}
+            {key('^U', 'Paste', paste)}
+            {key('^X', 'Exit', exit)}
+          </>
+        )}
       </div>
     </div>
   );
@@ -135,7 +190,17 @@ function Vim({ req, onDone }: Props) {
     cmdRef.current = c;
     setCmdState(c);
   };
-  const place = (el: HTMLTextAreaElement, at: number) => requestAnimationFrame(() => el.setSelectionRange(at, at));
+  // The caret goes where a command put it: at once, and again after React has rendered a changed text (which moves
+  // the caret to the end). No timers: keys can come faster than a timer fires, and hidden windows delay timers.
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (caret.current !== null && area.current) area.current.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  });
+  const place = (el: HTMLTextAreaElement, at: number) => {
+    caret.current = at;
+    el.setSelectionRange(at, at);
+  };
 
   const runCommand = (c: string) => {
     const text = textRef.current;
@@ -163,7 +228,7 @@ function Vim({ req, onDone }: Props) {
   };
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    const k = e.key;
+    const k = keyOf(e);
     if (modeRef.current === 'command') {
       if (e.ctrlKey || e.metaKey) return;
       e.preventDefault();
@@ -248,6 +313,11 @@ function Vim({ req, onDone }: Props) {
         aria-label="Fayl matni"
       />
       <div className="screen-status">{mode === 'command' ? `:${cmd}▏` : status}</div>
+      <div className="screen-keys">
+        <ScreenKey label="Esc" name="oddiy rejim" act={() => { setMode('normal'); setCmd(''); setStatus(''); }} refocus={() => area.current?.focus()} />
+        <ScreenKey label=":wq" name="saqlab chiqish" act={() => runCommand('wq')} refocus={() => area.current?.focus()} />
+        <ScreenKey label=":q!" name="saqlamay chiqish" act={() => runCommand('q!')} refocus={() => area.current?.focus()} />
+      </div>
     </div>
   );
 }
@@ -280,7 +350,7 @@ function Less({ req, onDone }: Props) {
 
   const onKey = (e: KeyboardEvent<HTMLPreElement>) => {
     const el = box.current!;
-    const k = e.key;
+    const k = keyOf(e);
     if (searchRef.current !== null) {
       if (e.ctrlKey || e.metaKey) return;
       e.preventDefault();
@@ -332,6 +402,11 @@ function Less({ req, onDone }: Props) {
       </pre>
       <div className="screen-status">
         {search !== null ? `/${search}▏` : `${found || req.name}  · Space — keyingi sahifa, b — oldingi, /so'z — qidirish, n — keyingisi, q — chiqish`}
+      </div>
+      <div className="screen-keys">
+        <ScreenKey label="Space" name="keyingi sahifa" act={() => box.current?.scrollBy({ top: box.current.clientHeight - lineH })} refocus={() => box.current?.focus()} />
+        <ScreenKey label="b" name="oldingi" act={() => box.current?.scrollBy({ top: -(box.current.clientHeight - lineH) })} refocus={() => box.current?.focus()} />
+        <ScreenKey label="q" name="chiqish" act={() => onDone(null)} refocus={() => undefined} />
       </div>
     </div>
   );

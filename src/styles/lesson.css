@@ -711,6 +711,22 @@
   color: #b5c3d4;
 }
 
+.screen-keys button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  /* On a phone these buttons replace Ctrl and Esc: keep the target comfortably large. */
+  min-height: 30px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: #b5c3d4;
+  font: inherit;
+}
+
+.screen-keys button:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
 .screen-keys b {
   padding: 0 3px;
   background: #d3e0ee;

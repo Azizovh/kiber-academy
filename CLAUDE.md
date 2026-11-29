@@ -11,7 +11,7 @@ Specification: `docs/TZ.md`. Architecture: `docs/ARCHITECTURE.md`. Read both bef
 - In November 2026 the user asked that finished work be committed and pushed to `origin main`
   (`github.com/Azizovh/kiber-academy`) as it lands. End commit messages with the `Co-Authored-By` line your session specifies.
 
-## State (v1.26.0)
+## State (v1.27.0)
 
 Done: the whole platform, the full roadmap (foundation + 4 specialities + career), **full lessons for all six
 foundation stages** (`s0`–`s5`, 52 topics), **the whole SOC / Blue Team track** (`b1`–`b4`, 33 topics:
@@ -20,7 +20,7 @@ certification), **the Career stage** (`k1-karyera`, 8 topics, written for all tr
 track** (`a1`–`a4`, 28 topics) and **the whole Cloud track** (`c1`–`c4`, 24 topics: servers and networks, AWS,
 IAM, cloud network and data protection, monitoring, misconfigurations, CSPM, secrets, Docker, Kubernetes,
 Terraform, IaC scanning, cloud IR, zero trust, compliance, portfolio, certification). **Pentest is partial by
-decision** (19 topics written: all of `p1` (10) and `p4` (6), plus three `p2` topics — see "Content boundaries"). 36 labs (10–29 tasks each, last one a `challenge`; three are PowerShell on Windows, three traffic
+decision** (19 topics written: all of `p1` (10) and `p4` (6), plus three `p2` topics — see "Content boundaries"). 53 labs (10–29 tasks each, last one a `challenge`; 17 follow the course plan's Linux lessons one to one; three are PowerShell on Windows, three traffic
 analysis, three Docker/Kubernetes, three Git/code security, two SIEM labs, three detection labs: Sigma with terminal + SIEM tabs, Zeek/Suricata, YARA, two SQL labs and four Python labs with terminal + code editor), 61 CTF challenges (Linux admin, Windows, traffic,
 containers, git, SOC logs, SIEM, SQL, Python, AppSec, Cloud included), glossary, interview bank (68 questions: general 12, Pentest 15, SOC 15, AppSec 14, Cloud 12). Final exams (v1.19–v1.20):
 one per track — Foundation, SOC, AppSec, Cloud and Pentest (written part only) — see "Exams".
@@ -183,9 +183,10 @@ lesson was rewritten without it. Practical consequences:
 - TryHackMe room slugs were checked in the browser (a missing room shows the title "Hacktivities"; a locked one
   "Cyber Security Training"); HTB Academy has no stable module URLs, so tasks link the catalogue. The link checker
   skips template URLs, so check new task URLs by hand.
-- Remaining phases (user decisions, 2026-11-28): bash if/for/while/read/functions/$(...); the 34 missing commands
-  (tar, zip, scp, ssh, openssl, md5sum, jobs/bg/fg, nohup, umask, getcap, locate, whereis, netstat, at, exiftool,
-  whois...); one lab per Linux lesson (17); network/protocol labs; OSINT/recon labs; JS runtime and real PHP
+- Phases done: bash control flow (v1.25), the missing commands (v1.26), one lab per Linux lesson (v1.27:
+  `labs/linuxPlanA|B|C.ts`, ids `lx01-navigatsiya` … `lx17-yakuniy`, group `linux-reja`, linked first in each
+  `m1-linux-NN` lesson; `runs(line, cmd, ...flags)` in linuxPlanA.ts checks a command line, `-l` matches `-la`).
+  Remaining (user decisions, 2026-11-28): network/protocol labs; OSINT/recon labs; JS runtime and real PHP
   (WebAssembly) with code labs; glossary entries for every plan term. When a phase adds a lab, link it from the
   lesson and drop the lesson's `soon`.
 
@@ -231,6 +232,20 @@ shell, shows first-connection and -L/-R/-D, ssh-keygen), `recon.ts` (whois from 
 facts of RFC 2606/5737/1918; exiftool reads PDF /Author ... and `withMeta()` blocks), `crypto.ts` (md5sum/sha1sum via
 `hashes.ts`, checked against Node crypto; openssl dgst/base64/rand — counter-based, replayable — x509/s_client on
 `makeCert()` PEMs). `FsNode.group` is ls -l's group column (chgrp, chown user:group). cat goes on after a missing file.
+v1.27: `screens.ts` + `components/TerminalScreen.tsx` — nano (^O ^X ^K ^U ^G; no ^W, the browser closes the tab),
+vim (normal/insert/command, i a o O A I x dd gg G, :w :wq :x :q :q!) and less (Space b j k g G /word n q) take over the
+terminal through `ShellState.requestScreen`; in pipes, scripts and tests less prints like cat and the editors explain
+themselves. Their saves go to `ShellState.onFileSaved`, which LabPage journals as `edit>` lines (lab solutions use
+`edit(path, text)` followed by the `nano FILE` line). `sudo` runs only these four through `ctx.runMaybe` (async);
+`crontab -e` opens nano and journals the installed spool file. Editor state lives in refs and the caret is placed in a
+layout effect, not a timer: keys arrive faster than renders, and hidden windows throttle timers. Some keyboards and the
+Browser pane's tool send Shift+; / Shift+g — `keyOf()` maps them to ":" / "G". `serve.ts`: `python3 -m http.server`
+and `nc -l` register themselves only when started with `&` (`ShellState.background`, set by bash's execBackground with
+the job's `> file` target); curl/wget to localhost read the served directory and append to the job's access log, `nc
+127.0.0.1 PORT < file` delivers into the listener's redirect file (one connection, then it exits); kill/killall/pkill end
+them (a server counts only while its process row exists). curl has -X -d -H -b -c (Netscape jar) -v -u -A; a lab web page
+may be a function of `HttpRequest` (method, headers, body, cookies). Also `seq`, `tail -f` (last lines + a note), $PATH/
+$SHELL, `dig TYPE NAME`, `ls LINK-TO-DIR`, `file` on ELF, `fileWith()` (group, caps) and `dir(..., group)` in lab specs.
 Also `files.ts` (ls/grep/find/cp/... with most real flags), `users.ts` (users, cron, apt, env, date, uname), `net.ts`
 (ip, ping, dig, nc, curl, wget on simulated hosts) and `docs.ts`: one entry per command with flag rows and examples,
 used by `help`, `man`, the /buyruqlar page and lab teaching notes. A lab task's `teach: ["cmd", "cmd FLAG"]` shows that
