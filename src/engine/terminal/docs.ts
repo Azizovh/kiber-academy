@@ -689,6 +689,12 @@ export const DOCS: CommandDoc[] = [
     ['-p', "Ifodani hisoblab, natijani chiqaradi.", 'node -p "[1, 2, 3].map(x => x * 2)"'],
     ['--version', 'Node versiyasi.', 'node --version'],
   ], [['node tahlil.js access.log', "Skriptga fayl nomini argument qilib berish (process.argv[2])"]], "Simulyatsiya: modullar faqat fs, path va o'z fayllaringiz (require('./fayl.js'), module.exports); import/export yo'q. Cheksiz sikl 3 soniyadan keyin to'xtatiladi. window/document yo'q — DOM brauzerda bo'ladi."),
+  d('php', 'skript', "PHP dasturini bajaradi (haqiqiy PHP 8.3, WebAssembly). Veb-serverda PHP sahifa so'ralganda xuddi shu ish bo'ladi: kod HTML matnini chiqaradi, server uni brauzerga yuboradi.", 'php FAYL.php [ARGUMENTLAR]   yoki   php -r \'KOD\'', [
+    ['FAYL', "Fayldagi dasturni bajaradi; argumentlar $argv massivida.", 'php index.php'],
+    ['-r', "Bir qatorli kod (<?php teg kerak emas).", "php -r 'echo strlen(\"salom\");'"],
+    ['-l', "Faqat sintaksisni tekshiradi (lint), kodni bajarmaydi.", 'php -l login.php'],
+    ['-v', 'PHP versiyasi.', 'php -v'],
+  ], [['php hisobla.php 5 7', "Skriptga argument berish ($argv[1], $argv[2])"]], "Simulyatsiya: PHP lab fayllarini o'qiydi va yozadi (file_get_contents, file_put_contents, PDO sqlite). Tarmoq va php -S veb-server yo'q. Cheksiz sikl 10 soniyadan keyin to'xtatiladi."),
   d('bash', 'skript', 'Skriptni bajaradi.', 'bash SKRIPT [ARGUMENTLAR]   yoki   ./SKRIPT', [], [['bash skript.sh', "Bajarish ruxsati shart emas"], ['./skript.sh', 'chmod +x kerak']], "Skriptda: o'zgaruvchilar, $1..$9, $@, $#, $?, if/elif/else, for (ro'yxat va ((i=0; i<5; i++))), while/until, break/continue, funksiyalar (local, return), read, [ ] va [[ ]], $(...), $((...)), ${x:-standart}, ${f%.log}; yo'naltirish > >> < 2> 2>&1 &>. case ... esac va heredoc (<<) hali yo'q."),
   d('read', 'skript', "Klaviaturadan (yoki fayldan) bir qator o'qib, o'zgaruvchiga yozadi.", 'read [-p SAVOL] [-r] NOM...', [
     ['-p SAVOL', "Avval savolni chiqaradi, keyin javobni kutadi.", "read -p 'Ismingiz: ' ism"],

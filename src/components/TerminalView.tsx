@@ -11,6 +11,7 @@ import {
   type ShellState,
 } from '../engine/terminal/shell';
 import { stopPython, watchPythonOutput } from '../engine/runtime/python';
+import { stopPhp } from '../engine/runtime/php';
 import type { LabCheckCtx } from '../content/types';
 import type { ScreenRequest } from '../engine/terminal/screens';
 import { TerminalScreen } from './TerminalScreen';
@@ -150,6 +151,7 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
   const reset = () => {
     runToken.current++;
     stopPython();
+    stopPhp();
     asking?.resolve(null);
     setAsking(null);
     screen?.resolve(null);
@@ -216,6 +218,7 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
       if (e.key === 'c' && e.ctrlKey && !window.getSelection()?.toString()) {
         e.preventDefault();
         stopPython();
+        stopPhp();
       } else if (e.key === 'Enter' || e.key === 'Tab') e.preventDefault();
       return;
     }
@@ -372,7 +375,7 @@ export function TerminalView({ init, commands, onCommand, onReset, banner, heigh
         {(showBusy || live.length > 0) && running && !asking && !screen && (
           <div className="term-busy" role="status">
             <span>Dastur ishlayapti…</span>
-            <button type="button" className="term-stop" onClick={() => stopPython()}>
+            <button type="button" className="term-stop" onClick={() => { stopPython(); stopPhp(); }}>
               <Square aria-hidden /> To'xtatish (Ctrl+C)
             </button>
           </div>

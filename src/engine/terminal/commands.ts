@@ -73,6 +73,7 @@ import { exiftool, whois } from './recon';
 import { ipcalc, ldapsearch, nmap, smbclient, snmpwalk } from './services';
 import { ffuf, fping, gobuster, nikto, whatweb } from './webrecon';
 import { node } from './nodeCmd';
+import { php } from './phpCmd';
 import { md5sum, openssl, sha1sum } from './crypto';
 import { crontabEdit, less, nano, vim } from './screens';
 
@@ -573,6 +574,7 @@ export const COMMANDS: Record<string, Command | AsyncCommand> = {
   gobuster,
   fping,
   node,
+  php,
   wget,
   hostname: (_a, ctx) => ok(ctx.state.host),
   uname,
