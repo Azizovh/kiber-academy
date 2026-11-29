@@ -490,7 +490,7 @@ export interface HttpRequest {
   client: string;
 }
 
-interface FetchResult {
+export interface FetchResult {
   status: number;
   headers: Record<string, string>;
   body: string;
@@ -505,7 +505,7 @@ const NO_REQUEST: HttpRequest = { method: 'GET', path: '/', query: '', headers: 
  * One HTTP request. `through` is the host the connection goes through — a proxy (curl -x, --socks5) or the bastion of an
  * ssh forward — so internal hosts become reachable and the server sees that host's address.
  */
-function fetchPage(ctx: CmdCtx, url: string, req: Partial<HttpRequest> = {}, through?: NetHost): { error: string } | FetchResult {
+export function fetchPage(ctx: CmdCtx, url: string, req: Partial<HttpRequest> = {}, through?: NetHost): { error: string } | FetchResult {
   const m = /^(?:(https?):\/\/)?([^/:?#]+)(?::(\d+))?(\/[^?#]*)?(?:\?([^#]*))?/.exec(url);
   if (!m) return { error: `curl: (3) URL rejected: Malformed input to a URL function` };
   const [, scheme = 'http', hostName = '', portStr, path = '/', query = ''] = m;
@@ -527,9 +527,12 @@ function fetchPage(ctx: CmdCtx, url: string, req: Partial<HttpRequest> = {}, thr
   }
   if (h === 'self') return { error: `curl: (7) Failed to connect to ${hostName} port ${port} after 0 ms: Couldn't connect to server` };
   if (unreachable(ctx, h, through)) return { error: TIMEOUT(hostName, port) };
-  if (!h.ports?.[port]) return { error: `curl: (7) Failed to connect to ${hostName} port ${port} after 0 ms: Couldn't connect to server` };
-  const server = h.ports[port]!.replace(' ', '/');
-  const page = h.web?.[path] ?? h.web?.[path.replace(/\/$/, '') || '/'];
+  // Virtual hosts: one IP serves several sites, chosen by the Host header (curl -H 'Host: dev.x', ffuf vhost fuzzing).
+  const wanted = req.headers?.host?.toLowerCase().replace(/:\d+$/, '');
+  const site = (wanted && net(ctx).hosts.find((x) => x.ip === h.ip && x.names.includes(wanted))) || h;
+  if (!site.ports?.[port]) return { error: `curl: (7) Failed to connect to ${hostName} port ${port} after 0 ms: Couldn't connect to server` };
+  const server = site.ports[port]!.replace(' ', '/');
+  const page = site.web?.[path] ?? site.web?.[path.replace(/\/$/, '') || '/'];
   if (page === undefined) return { status: 404, headers: { 'Content-Type': 'text/html', Server: server.split('/')[0]! }, body: '<html><body><h1>404 Not Found</h1></body></html>', host: hostName, ip: h.ip, port };
   const full: HttpRequest = { ...NO_REQUEST, ...req, method, path, query, client: through?.ip ?? net(ctx).ip };
   const p: WebPage = typeof page === 'string' ? { body: page } : typeof page === 'function' ? page(full) : page;

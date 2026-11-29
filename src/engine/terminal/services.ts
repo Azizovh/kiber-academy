@@ -64,6 +64,8 @@ export const nmap: Command = (args, ctx) => {
   let portSpec = '';
   let scripts: string[] = [];
   let outFile = '';
+  let grepFile = '';
+  let allBase = '';
   const flags = new Set<string>();
   const targets: string[] = [];
   for (let i = 0; i < args.length; i++) {
@@ -73,6 +75,8 @@ export const nmap: Command = (args, ctx) => {
     else if (a === '--script') scripts = (args[++i] ?? '').split(',');
     else if (a.startsWith('--script=')) scripts = a.slice(9).split(',');
     else if (a === '-oN') outFile = args[++i] ?? '';
+    else if (a === '-oG') grepFile = args[++i] ?? '';
+    else if (a === '-oA') allBase = args[++i] ?? '';
     else if (a === '--top-ports' || a === '-iL') i++;
     else if (a.startsWith('-')) flags.add(a);
     else targets.push(a);
@@ -83,6 +87,13 @@ export const nmap: Command = (args, ctx) => {
   const versions = flags.has('-sV') || flags.has('-A');
   const defaults = flags.has('-sC') || flags.has('-A');
   const osScan = flags.has('-O') || flags.has('-A');
+  // SYN and OS scans send raw packets: nmap needs root for them (-sT, the full connect scan, does not).
+  if ((flags.has('-sS') || osScan || udp) && ctx.user !== 'root') return fail('You requested a scan type which requires root privileges.\nQUITTING!\n(sudo nmap ... — yoki root talab qilmaydigan -sT)');
+  if (allBase) {
+    outFile = `${allBase}.nmap`;
+    grepFile = `${allBase}.gnmap`;
+  }
+  const grep: string[] = [`# Nmap 7.95 scan initiated Wed Nov 18 10:20:00 2026 as: nmap ${args.join(' ')}`];
   const out: string[] = [HEAD];
 
   if (flags.has('-sn')) {
@@ -124,7 +135,7 @@ export const nmap: Command = (args, ctx) => {
     for (const [key, text] of Object.entries(h.nse ?? {})) {
       const [port, script] = key.split('/');
       if (Number(port) !== p) continue;
-      const wanted = defaults || scripts.some((s) => s === script || s === 'default' || s === 'all' || (s.endsWith('*') && script!.startsWith(s.slice(0, -1))) || s === script!.split('-')[0]);
+      const wanted = defaults ? CATEGORY.default(script!) : scripts.some((s) => s === script || s === 'all' || (s.endsWith('*') && script!.startsWith(s.slice(0, -1))) || s === script!.split('-')[0] || (CATEGORY[s]?.(script!) ?? false));
       if (!wanted) continue;
       // nmap: the first line follows the script name, the block's last line starts with "|_".
       const body = text.split('\n');
@@ -132,8 +143,28 @@ export const nmap: Command = (args, ctx) => {
     }
   }
   if (osScan && h.os) out.push(`OS details: ${h.os}`, 'Network Distance: 1 hop');
+  grep.push(`Host: ${h.ip} (${h.names[0]})\tStatus: Up`);
+  const grepPorts = shown.map((p) => `${p}/${open[p] ? 'open' : filtered.has(p) ? 'filtered' : 'closed'}/${proto}//${SERVICE_NAMES[p] ?? 'unknown'}//${versions && open[p] ? open[p] : ''}/`);
+  grep.push(`Host: ${h.ip} (${h.names[0]})\tPorts: ${grepPorts.join(', ')}`, '# Nmap done at Wed Nov 18 10:20:13 2026 -- 1 IP address (1 host up) scanned in 12.84 seconds');
+  if (grepFile) {
+    const problem = writeFile(ctx, grepFile, grep.join('\n') + '\n', false);
+    if (problem) return fail(`Failed to open greppable output file ${grepFile} for writing: ${problem}`);
+  }
+  if (allBase) {
+    const xmlPorts = shown.filter((p) => open[p]).map((p) => `<port protocol="${proto}" portid="${p}"><state state="open"/><service name="${SERVICE_NAMES[p] ?? 'unknown'}"/></port>`).join('');
+    writeFile(ctx, `${allBase}.xml`, `<?xml version="1.0"?>\n<nmaprun scanner="nmap" args="nmap ${args.join(' ')}">\n<host><address addr="${h.ip}"/><ports>${xmlPorts}</ports></host>\n</nmaprun>\n`, false);
+  }
   out.push('', `Nmap done: 1 IP address (1 host up) scanned in ${versions || scripts.length || defaults ? '12.84' : '0.52'} seconds`);
   return save(ctx, outFile, out.join('\n'));
+};
+
+/** NSE categories, by the scripts' names (the lab data names real nmap scripts). */
+const CATEGORY: Record<string, (script: string) => boolean> = {
+  default: (s) => !/vuln|brute|dos|exploit|empty-password/.test(s),
+  safe: (s) => !/vuln|brute|dos|exploit|empty-password/.test(s),
+  vuln: (s) => /vuln|backdoor/.test(s),
+  auth: (s) => /-anon|empty-password|auth/.test(s),
+  discovery: (s) => /enum|title|info|headers|ssl-cert|security-mode|syst/.test(s),
 };
 
 function save(ctx: CmdCtx, file: string, text: string): CmdResult {

@@ -11,7 +11,7 @@ Specification: `docs/TZ.md`. Architecture: `docs/ARCHITECTURE.md`. Read both bef
 - In November 2026 the user asked that finished work be committed and pushed to `origin main`
   (`github.com/Azizovh/kiber-academy`) as it lands. End commit messages with the `Co-Authored-By` line your session specifies.
 
-## State (v1.28.0)
+## State (v1.29.0)
 
 Done: the whole platform, the full roadmap (foundation + 4 specialities + career), **full lessons for all six
 foundation stages** (`s0`–`s5`, 52 topics), **the whole SOC / Blue Team track** (`b1`–`b4`, 33 topics:
@@ -20,7 +20,7 @@ certification), **the Career stage** (`k1-karyera`, 8 topics, written for all tr
 track** (`a1`–`a4`, 28 topics) and **the whole Cloud track** (`c1`–`c4`, 24 topics: servers and networks, AWS,
 IAM, cloud network and data protection, monitoring, misconfigurations, CSPM, secrets, Docker, Kubernetes,
 Terraform, IaC scanning, cloud IR, zero trust, compliance, portfolio, certification). **Pentest is partial by
-decision** (19 topics written: all of `p1` (10) and `p4` (6), plus three `p2` topics — see "Content boundaries"). 62 labs (10–29 tasks each, last one a `challenge`; 17 follow the course plan's Linux lessons one to one, 9 its network and protocol lessons; three are PowerShell on Windows, three traffic
+decision** (19 topics written: all of `p1` (10) and `p4` (6), plus three `p2` topics — see "Content boundaries"). 69 labs (10–29 tasks each, last one a `challenge`; 17 follow the course plan's Linux lessons one to one, 9 its network and protocol lessons, 7 its OSINT and recon lessons; three are PowerShell on Windows, three traffic
 analysis, three Docker/Kubernetes, three Git/code security, two SIEM labs, three detection labs: Sigma with terminal + SIEM tabs, Zeek/Suricata, YARA, two SQL labs and four Python labs with terminal + code editor), 61 CTF challenges (Linux admin, Windows, traffic,
 containers, git, SOC logs, SIEM, SQL, Python, AppSec, Cloud included), glossary, interview bank (68 questions: general 12, Pentest 15, SOC 15, AppSec 14, Cloud 12). Final exams (v1.19–v1.20):
 one per track — Foundation, SOC, AppSec, Cloud and Pentest (written part only) — see "Exams".
@@ -187,8 +187,12 @@ lesson was rewritten without it. Practical consequences:
   `labs/linuxPlanA|B|C.ts`, ids `lx01-navigatsiya` … `lx17-yakuniy`, group `linux-reja`, linked first in each
   `m1-linux-NN` lesson; `runs(line, cmd, ...flags)` in linuxPlanA.ts checks a command line, `-l` matches `-la`),
   network and protocol labs (v1.28: `labs/netPlanA|B.ts` tr01–tr06 for m1-net-*, `labs/protoPlan.ts` pr01–pr03 for
-  the 15 m1-proto-* lessons grouped as remote access, mail+DNS, Windows/directory; group `tarmoq-reja`).
-  Remaining (user decisions, 2026-11-28): OSINT/recon labs; JS runtime and real PHP
+  the 15 m1-proto-* lessons grouped as remote access, mail+DNS, Windows/directory; group `tarmoq-reja`), OSINT and
+  recon labs (v1.29: `labs/osintPlan.ts` os01–os04 on the fictional Qaydnoma MChJ at `qaydnoma.example`, with
+  lab-only stand-ins `qidir` (search operators), `subfinder`, `theharvester`, `sherlock`, `shodan`, `searchsploit` —
+  real CVEs with their real affected ranges, no exploit code — and `crt.example`/`breach.example`/`pwned.example`
+  hosts; `labs/reconPlan.ts` rk01–rk03 on 10.10.40.0/24 under a written scope; group `osint-reja`).
+  Remaining (user decisions, 2026-11-28): JS runtime and real PHP
   (WebAssembly) with code labs; glossary entries for every plan term. When a phase adds a lab, link it from the
   lesson and drop the lesson's `soon`.
 
@@ -260,6 +264,12 @@ with -f or `&`); `HttpRequest.client` is the address the server sees; `curl -w '
 crypto.ts: `s_client -tls1|-tls1_1|-tls1_2|-tls1_3` against `tls.versions`, `-showcerts` with `tls.chain`, `-starttls`;
 `enc -aes-256-cbc -pbkdf2 -k` and `genpkey`/`pkey -pubout`/`pkeyutl -encrypt|-decrypt` with simulated file formats and
 real behaviour (wrong password or key fails). sed takes several commands separated by `;`.
+v1.29: `webrecon.ts` — `whatweb` (headers + HTML title/meta generator), `nikto -h` (missing headers, robots.txt entries,
+known risky paths only when the site serves them), `ffuf -u .../FUZZ -w -mc -fc -fs -fw -e -H -recursion -s -o`
+(default match 200-299,301,302,307,401,403,405,500), `gobuster dir|dns|vhost`, `fping -a -g`; fetchPage routes by the
+`Host` header among hosts sharing an IP (virtual hosts) and is exported. nmap: `-oG`/`-oA`, `-sS`/`-O`/`-sU`/`-A` need
+root ("requires root privileges"), NSE categories by script name (default, safe, vuln incl. *backdoor*, auth incl.
+*-anon*, discovery). exiftool: `-r DIR`, `-all=` (strips PDF info and the meta block, keeps FILE_original).
 Also `files.ts` (ls/grep/find/cp/... with most real flags), `users.ts` (users, cron, apt, env, date, uname), `net.ts`
 (ip, ping, dig, nc, curl, wget on simulated hosts) and `docs.ts`: one entry per command with flag rows and examples,
 used by `help`, `man`, the /buyruqlar page and lab teaching notes. A lab task's `teach: ["cmd", "cmd FLAG"]` shows that

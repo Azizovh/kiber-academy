@@ -67,7 +67,7 @@ describe('services', () => {
     expect(out).toContain('3306/tcp  filtered mysql');
     expect(out).toContain('| ftp-anon: Anonymous FTP login allowed (FTP code 230)');
     expect(out).toContain('|_drwxr-xr-x');
-    expect(run(s, 'nmap -sU -p 161 ftp.lab')).toContain('161/udp   open     snmp');
+    expect(run(s, 'sudo nmap -sU -p 161 ftp.lab')).toContain('161/udp   open     snmp');
     expect(run(s, 'nmap panel.ichki')).toContain('Host seems down');
   });
 

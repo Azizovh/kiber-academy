@@ -26,6 +26,8 @@ import { lxBash, lxEncoding, lxFinal, lxNetwork, lxTransfer } from './linuxPlanC
 import { ntBasics, ntDns, ntTcp } from './netPlanA';
 import { ntHttp, ntTls, ntTunnel } from './netPlanB';
 import { prAccess, prMail, prWindows } from './protoPlan';
+import { osDomain, osMetadata, osPeople, osShodan } from './osintPlan';
+import { rkNotebook, rkScan, rkWeb } from './reconPlan';
 
 export interface LabGroup {
   id: string;
@@ -42,6 +44,12 @@ export const LAB_GROUPS: LabGroup[] = [
     title: "Linux: kurs rejasi bo'yicha (17 dars)",
     text: "O'quv markazi rejasining 1-modul Linux darslari: har darsga bitta lab, darsdagi har bir buyruq va termin amalda.",
     labs: [lxNavigation, lxFiles, lxView, lxPackages, lxRedirect, lxText, lxSearch, lxUsers, lxPerms, lxProcs, lxSystem, lxCron, lxNetwork, lxTransfer, lxEncoding, lxBash, lxFinal],
+  },
+  {
+    id: 'osint-reja',
+    title: "OSINT va razvedka: kurs rejasi bo'yicha",
+    text: "O'quv markazi rejasining OSINT va razvedka darslari: WHOIS, subdomenlar, qidiruv operatorlari, metama'lumot, Shodan, skanerlash, veb razvedka, fuzzing va razvedka daftari.",
+    labs: [osDomain, osPeople, osMetadata, osShodan, rkScan, rkWeb, rkNotebook],
   },
   {
     id: 'tarmoq-reja',

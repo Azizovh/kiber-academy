@@ -353,8 +353,8 @@ export const ntTcp: Lab = {
       id: 'nmap-udp',
       teach: ['nmap -sU'],
       text: "UDP portlarni alohida skanerlash kerak. `srv.lab` ning 53 va 161 UDP portlarini tekshiring.",
-      hint: '`nmap -sU -p 53,161 srv.lab` — UDP skaneri sekin va ishonchsizroq: javob kelmasa, port "open|filtered" bo\'lishi mumkin.',
-      solution: ['nmap -sU -p 53,161 srv.lab'],
+      hint: '`sudo nmap -sU -p 53,161 srv.lab` — UDP skaneri sekin va ishonchsizroq: javob kelmasa, port "open|filtered" bo\'lishi mumkin.',
+      solution: ['sudo nmap -sU -p 53,161 srv.lab'],
       check: ({ line, output }) => runs(line, 'nmap', '-sU') && output.includes('53/udp    open'),
     },
     {

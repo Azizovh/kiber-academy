@@ -10,7 +10,7 @@
  * that stands for EXIF/XMP data (see `withMeta`).
  */
 
-import { mtimeOf } from './fs';
+import { basename, dirname, getNode, mtimeOf, walk } from './fs';
 import { fail, ok, type Command } from './shell';
 import { locate } from './commands';
 
@@ -95,8 +95,34 @@ const PDF_KEYS: Record<string, string> = { Title: 'Title', Author: 'Author', Sub
 
 export const exiftool: Command = (args, ctx) => {
   const tags = args.filter((a) => /^-[A-Z]\w*$/.test(a)).map((a) => a.slice(1).toLowerCase());
-  const files = args.filter((a) => !a.startsWith('-'));
+  let files = args.filter((a) => !a.startsWith('-'));
   if (!files.length) return fail('Syntax:  exiftool [OPTIONS] FILE\n\nexiftool -a -u FAYL — barcha teglar; exiftool -Author FAYL — bitta teg');
+  // -r: every file under the given directories.
+  if (args.includes('-r')) {
+    files = files.flatMap((f) => {
+      const { abs, node } = locate(ctx, f);
+      if (node?.type !== 'dir') return [f];
+      return walk(ctx.state.root, abs)
+        .filter((e) => e.node.type === 'file')
+        .map((e) => f.replace(/\/$/, '') + e.path.slice(abs.length));
+    });
+  }
+  // -all= removes the metadata (the defence: clean documents before publishing). exiftool keeps FILE_original.
+  if (args.includes('-all=')) {
+    let updated = 0;
+    for (const f of files) {
+      const { abs, node } = locate(ctx, f);
+      if (!node || node.type !== 'file') return fail(`Error: File not found - ${f}`);
+      const cleaned = node.content
+        .replace(/\n<\?ka-meta \{[\s\S]*?\} \?>\n?/, '\n')
+        .replace(/\/(Author|Creator|Producer|Title|Subject|Keywords|CreationDate|ModDate)\s*\([^)]*\)\s*/g, '');
+      const dirNode = getNode(ctx.state.root, dirname(abs));
+      if (dirNode?.type === 'dir') dirNode.children[`${basename(abs)}_original`] = { ...node };
+      node.content = cleaned;
+      updated++;
+    }
+    return ok(`    ${updated} image files updated`);
+  }
   const blocks: string[] = [];
   for (const f of files) {
     const { node } = locate(ctx, f);

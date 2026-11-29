@@ -354,8 +354,8 @@ export const prMail: Lab = {
       id: 'dns-udp',
       teach: ['nmap -sU'],
       text: "DNS xizmati: nom serveri 53-portni UDP'da ham, TCP'da ham ochadi. `ns1` ning UDP 53 portini tekshiring.",
-      hint: `\`nmap -sU -p 53 ${NS1}\` → open. Oddiy so'rovlar UDP'da, katta javoblar va zone transfer — TCP'da.`,
-      solution: [`nmap -sU -p 53 ${NS1}`],
+      hint: `\`sudo nmap -sU -p 53 ${NS1}\` → open. Oddiy so'rovlar UDP'da, katta javoblar va zone transfer — TCP'da.`,
+      solution: [`sudo nmap -sU -p 53 ${NS1}`],
       check: ({ line, output }) => runs(line, 'nmap', '-sU') && output.includes('53/udp    open'),
     },
     {
