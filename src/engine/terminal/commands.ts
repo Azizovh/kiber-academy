@@ -70,6 +70,7 @@ import { bg, fg, jobs, nohup, sleep, watch } from './jobs';
 import { GZIP_MAGIC, SEVENZ_MAGIC, TAR_MAGIC, ZIP_MAGIC, gunzip, gzip, sevenZip, tar, unzip, zcat, zip } from './archive';
 import { netstat, scp, ssh, sshKeygen } from './netextra';
 import { exiftool, whois } from './recon';
+import { ipcalc, ldapsearch, nmap, smbclient, snmpwalk } from './services';
 import { md5sum, openssl, sha1sum } from './crypto';
 import { crontabEdit, less, nano, vim } from './screens';
 
@@ -559,6 +560,11 @@ export const COMMANDS: Record<string, Command | AsyncCommand> = {
   host,
   nc,
   curl,
+  nmap,
+  ipcalc,
+  smbclient,
+  snmpwalk,
+  ldapsearch,
   wget,
   hostname: (_a, ctx) => ok(ctx.state.host),
   uname,

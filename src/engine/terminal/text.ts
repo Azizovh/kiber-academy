@@ -189,26 +189,57 @@ function parseSed(script: string, extended = false): SedOp | string {
   return "sed: bu simulyatorda faqat 's/eski/yangi/g', '/namuna/d', '/namuna/p' (-n bilan) va 'Nd' buyruqlari bor";
 }
 
+/** A sed script may hold several commands separated by ; or newlines (s/a/b/; s/c/d/); delimiters inside s are kept. */
+function splitSed(script: string): string[] {
+  const out: string[] = [];
+  let i = 0;
+  while (i < script.length) {
+    while (i < script.length && /[\s;]/.test(script[i]!)) i++;
+    if (i >= script.length) break;
+    const start = i;
+    if (script[i] === 's' && i + 1 < script.length) {
+      const d = script[i + 1]!;
+      i += 2;
+      for (let parts = 0; parts < 2 && i < script.length; i++) {
+        if (script[i] === '\\') i++;
+        else if (script[i] === d) parts++;
+      }
+      while (i < script.length && script[i] !== ';' && script[i] !== '\n') i++;
+    } else {
+      while (i < script.length && script[i] !== ';' && script[i] !== '\n') i++;
+    }
+    out.push(script.slice(start, i).trim());
+  }
+  return out;
+}
+
 export const sed: Command = (args, ctx) => {
   const { flags, values, rest } = parseFlags(args, 'e');
   const script = values.e ?? rest.shift();
   if (!script) return fail("Ishlatilishi: sed [-i] [-n] 's/eski/yangi/g' [FAYL]");
-  const op = parseSed(script, flags.has('E') || flags.has('r'));
-  if (typeof op === 'string') return fail(op);
+  const ops: SedOp[] = [];
+  for (const part of splitSed(script)) {
+    const op = parseSed(part, flags.has('E') || flags.has('r'));
+    if (typeof op === 'string') return fail(op);
+    ops.push(op);
+  }
   const quiet = flags.has('n');
   const transform = (text: string): string => {
     const out: string[] = [];
-    toLines(text).forEach((line, i) => {
-      const hit = op.kind === 's' ? false : op.re ? op.re.test(line) : op.line === i + 1;
-      if (op.kind === 's') {
-        const next = line.replace(op.re, op.rep);
-        if (!quiet) out.push(next);
-      } else if (op.kind === 'd') {
-        if (!hit && !quiet) out.push(line);
-      } else {
-        if (!quiet) out.push(line);
-        if (hit) out.push(line);
+    toLines(text).forEach((original, i) => {
+      let line = original;
+      let extra = 0;
+      for (const op of ops) {
+        if (op.kind === 's') {
+          line = line.replace(op.re, op.rep);
+          continue;
+        }
+        const hit = op.re ? op.re.test(line) : op.line === i + 1;
+        if (op.kind === 'd' && hit) return;
+        if (op.kind === 'p' && hit) extra++;
       }
+      if (!quiet) out.push(line);
+      for (let k = 0; k < extra; k++) out.push(line);
     });
     return out.join('\n');
   };

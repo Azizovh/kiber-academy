@@ -193,8 +193,10 @@ export const openssl: Command = (args, ctx) => {
     }
     case 'enc':
     case 'base64': {
+      const cipher = sub === 'enc' ? rest.find((a) => /^-(aes|chacha|des|camellia)/i.test(a)) : undefined;
+      if (cipher) return symmetric(ctx, cipher.slice(1), rest);
       if (sub === 'enc' && !rest.includes('-base64') && !rest.includes('-a')) {
-        return fail("enc: simulyatorda faqat -base64 bor (shifrlash — -aes-256-cbc va boshqalar — kalit va tuz talab qiladi; ularni o'z Kali'ngizda sinang)");
+        return fail('enc: shifr nomini bering, masalan: openssl enc -aes-256-cbc -pbkdf2 -in fayl.txt -out fayl.enc   (yoki -base64)');
       }
       const inFile = opt(rest, '-in');
       const outFile = opt(rest, '-out');
@@ -250,35 +252,186 @@ export const openssl: Command = (args, ctx) => {
       if (!info.ports[Number(port)]) return fail(`${'4007'}C1F0:error:8000006F:system library:BIO_connect:Connection refused\nconnect:errno=111`);
       const cert = defaultCert(host, info.names, info);
       const selfSigned = cert.issuer === cert.subject;
+      // -tls1 / -tls1_1 / -tls1_2 / -tls1_3 ask for one protocol version; the server either speaks it or alerts.
+      const VERSIONS: Record<string, string> = { '-tls1': 'TLSv1', '-tls1_1': 'TLSv1.1', '-tls1_2': 'TLSv1.2', '-tls1_3': 'TLSv1.3' };
+      const asked = rest.map((a) => VERSIONS[a]).find(Boolean);
+      const accepted = info.versions ?? ['TLSv1.2', 'TLSv1.3'];
+      if (asked && !accepted.includes(asked)) {
+        return fail(
+          [
+            'CONNECTED(00000003)',
+            `40B7F2B1C27F0000:error:0A00042E:SSL routines:ssl3_read_bytes:tlsv1 alert protocol version:../ssl/record/rec_layer_s3.c:1593:SSL alert number 70`,
+            '---',
+            'no peer certificate available',
+            '---',
+            'New, (NONE), Cipher is (NONE)',
+            `(Server ${asked} ni qabul qilmadi — bu yaxshi: eski versiyalar zaif.)`,
+          ].join('\n'),
+        );
+      }
+      const protocol = asked ?? info.protocol ?? accepted[accepted.length - 1]!;
+      const cipherName = protocol === 'TLSv1.3' ? 'TLS_AES_256_GCM_SHA384' : protocol === 'TLSv1.2' ? 'ECDHE-RSA-AES256-GCM-SHA384' : 'ECDHE-RSA-AES256-SHA';
+      const chain = info.chain ?? [];
+      const showcerts = rest.includes('-showcerts');
+      const issuers = [cert, ...chain.map((c) => ({ ...c, notBefore: '2024-03-13T00:00:00Z', notAfter: '2027-03-12T23:59:59Z' }))];
+      const starttls = opt(rest, '-starttls');
       return ok(
         [
           'CONNECTED(00000003)',
-          `depth=0 ${dn(cert.subject)}`,
+          ...(starttls ? [`(STARTTLS: avval ${starttls.toUpperCase()} ochiq matnda boshlandi, keyin shifrlashga o'tildi)`] : []),
+          ...[...issuers].reverse().map((c, i) => `depth=${issuers.length - 1 - i} ${dn(c.subject)}`),
           selfSigned ? 'verify error:num=18:self-signed certificate' : 'verify return:1',
           '---',
           'Certificate chain',
-          ` 0 s:${dn(cert.subject)}`,
-          `   i:${dn(cert.issuer)}`,
-          `   v:NotBefore: ${certDate(cert.notBefore)}; NotAfter: ${certDate(cert.notAfter)}`,
+          ...issuers.flatMap((c, i) => [
+            ` ${i} s:${dn(c.subject)}`,
+            `   i:${dn(c.issuer)}`,
+            `   v:NotBefore: ${certDate(c.notBefore)}; NotAfter: ${certDate(c.notAfter)}`,
+            ...(showcerts ? [makeCert({ subject: c.subject, issuer: c.issuer, notBefore: c.notBefore, notAfter: c.notAfter, ...(i === 0 ? { san: cert.san } : {}) }).trimEnd()] : []),
+          ]),
           '---',
           'Server certificate',
           makeCert(cert).trimEnd(),
           `subject=${dn(cert.subject)}`,
           `issuer=${dn(cert.issuer)}`,
           '---',
-          `New, ${info.protocol ?? 'TLSv1.3'}, Cipher is TLS_AES_256_GCM_SHA384`,
+          `New, ${protocol}, Cipher is ${cipherName}`,
           `Verify return code: ${selfSigned ? '18 (self-signed certificate)' : '0 (ok)'}`,
           '---',
           "(Haqiqiy s_client shu yerda ulanishni ochiq ushlab, kiritishni kutadi — chiqish: Ctrl+C. Sertifikatni saqlash: ... | openssl x509 -text -noout)",
         ].join('\n'),
       );
     }
-    case 'passwd':
-    case 'genrsa':
-    case 'req':
     case 'genpkey':
-      return fail(`${sub}: simulyatorda yo'q — kalit va sertifikat yaratishni o'z Kali'ngizda sinang (openssl ${sub} -help)`);
+    case 'genrsa':
+      return genKey(ctx, sub, rest);
+    case 'pkey':
+    case 'rsa':
+      return pkey(ctx, rest);
+    case 'pkeyutl':
+      return pkeyutl(ctx, rest);
+    case 'passwd':
+    case 'req':
+      return fail(`${sub}: simulyatorda yo'q — o'z Kali'ngizda sinang (openssl ${sub} -help)`);
     default:
       return fail(`Invalid command '${sub}'; type "help" for a list.`);
   }
 };
+
+/*
+ * Encryption for the TLS lesson: symmetric (enc -aes-256-cbc) and asymmetric (genpkey, pkey -pubout, pkeyutl). The
+ * file formats are simulated — the plaintext travels Base64-wrapped next to a fingerprint of the password or key — but
+ * the behaviour is real: the right password or the matching private key opens the file, anything else fails with
+ * openssl's own error. The lesson says so; real AES and RSA are practised on the learner's own Kali.
+ */
+
+const SALTED = 'Salted__';
+const KEY_BEGIN = (kind: string) => `-----BEGIN ${kind}-----`;
+const KEY_END = (kind: string) => `-----END ${kind}-----`;
+
+function readFileArg(ctx: CmdCtx, file: string | undefined): { text: string } | { err: string } {
+  const r = readBytes('openssl', file ? [file] : [], ctx);
+  return 'err' in r ? { err: r.err } : { text: r.text };
+}
+
+function emit(ctx: CmdCtx, outFile: string | undefined, text: string): CmdResult {
+  if (!outFile) return ok(text.replace(/\n$/, ''));
+  const problem = writeFile(ctx, outFile, text, false);
+  return problem ? fail(problem) : ok();
+}
+
+function symmetric(ctx: CmdCtx, cipher: string, rest: string[]): CmdResult {
+  const pass = opt(rest, '-k') ?? opt(rest, '-pass')?.replace(/^pass:/, '');
+  if (pass === undefined) return fail("enc: parolni bering: -k PAROL yoki -pass pass:PAROL\n(Haqiqiy openssl parolni klaviaturadan so'raydi — ekranda ko'rinmaydi.)");
+  const input = readFileArg(ctx, opt(rest, '-in'));
+  if ('err' in input) return fail(input.err);
+  const armour = rest.includes('-a') || rest.includes('-base64');
+  const warn = rest.includes('-pbkdf2') || rest.includes('-iter') ? '' : '*** WARNING : deprecated key derivation used.\nUsing -iter or -pbkdf2 would be better.';
+  const keyId = sha256Hex(`enc:${cipher}:${pass}`).slice(0, 16);
+  if (rest.includes('-d')) {
+    let raw = input.text;
+    if (armour) {
+      try {
+        raw = atob(raw.replace(/\s+/g, ''));
+      } catch {
+        return fail('error reading input file');
+      }
+    }
+    if (!raw.startsWith(SALTED)) return fail('bad magic number');
+    try {
+      const body = JSON.parse(unb64(raw.slice(SALTED.length))) as { k: string; d: string };
+      if (body.k !== keyId) return fail(`bad decrypt\n4087F2B1C27F0000:error:1C800064:Provider routines:ossl_cipher_unpadblock:bad decrypt:../providers/implementations/ciphers/ciphercommon_block.c:124:`);
+      const res = emit(ctx, opt(rest, '-out'), unb64(body.d));
+      return warn ? { ...res, err: warn } : res;
+    } catch {
+      return fail('bad magic number');
+    }
+  }
+  const body = SALTED + b64(JSON.stringify({ k: keyId, d: b64(input.text) }));
+  const res = emit(ctx, opt(rest, '-out'), armour ? b64(body).replace(/(.{64})/g, '$1\n') + '\n' : body);
+  return warn ? { ...res, err: warn } : res;
+}
+
+function genKey(ctx: CmdCtx, sub: string, rest: string[]): CmdResult {
+  const algo = (opt(rest, '-algorithm') ?? 'RSA').toUpperCase();
+  const bitsOpt = opt(rest, '-pkeyopt')?.match(/bits:(\d+)/)?.[1] ?? rest.find((a) => /^\d{3,5}$/.test(a));
+  const bits = algo === 'RSA' ? Number(bitsOpt ?? 2048) : algo === 'ED25519' ? 256 : 256;
+  const id = randomBytes(ctx, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const pem = `${KEY_BEGIN('PRIVATE KEY')}\n${b64(JSON.stringify({ t: 'priv', algo, bits, id })).replace(/(.{64})/g, '$1\n')}\n${KEY_END('PRIVATE KEY')}\n`;
+  const out = opt(rest, '-out');
+  const res = emit(ctx, out, pem);
+  // openssl prints progress dots to stderr while it searches for RSA primes.
+  return (sub === 'genrsa' || algo === 'RSA') && out && res.code === 0 ? { ...res, err: '.....+++++\n...+++++' } : res;
+}
+
+function readKey(text: string): { t: string; algo: string; bits: number; id: string } | null {
+  const m = /-----BEGIN (PRIVATE|PUBLIC) KEY-----([\s\S]*?)-----END/.exec(text);
+  if (!m) return null;
+  try {
+    return JSON.parse(unb64(m[2]!));
+  } catch {
+    return null;
+  }
+}
+
+function pkey(ctx: CmdCtx, rest: string[]): CmdResult {
+  const input = readFileArg(ctx, opt(rest, '-in'));
+  if ('err' in input) return fail(input.err);
+  const key = readKey(input.text);
+  if (!key) return fail('Could not read key from ' + (opt(rest, '-in') ?? 'stdin') + '\nUnable to load key');
+  if (rest.includes('-text')) {
+    const kind = key.t === 'priv' ? 'Private-Key' : 'Public-Key';
+    return ok(`${kind}: (${key.bits} bit${key.algo === 'RSA' ? ', 2 primes' : ''})\n(algoritm: ${key.algo}; simulyatsiya — haqiqiy son qiymatlari ko'rsatilmaydi)`);
+  }
+  if (rest.includes('-pubout')) {
+    const pub = `${KEY_BEGIN('PUBLIC KEY')}\n${b64(JSON.stringify({ ...key, t: 'pub' })).replace(/(.{64})/g, '$1\n')}\n${KEY_END('PUBLIC KEY')}\n`;
+    return emit(ctx, opt(rest, '-out'), pub);
+  }
+  return emit(ctx, opt(rest, '-out'), input.text);
+}
+
+function pkeyutl(ctx: CmdCtx, rest: string[]): CmdResult {
+  const keyFile = opt(rest, '-inkey');
+  if (!keyFile) return fail('pkeyutl: kalitni bering: -inkey FAYL');
+  const keyText = readFileArg(ctx, keyFile);
+  if ('err' in keyText) return fail(keyText.err);
+  const key = readKey(keyText.text);
+  if (!key) return fail(`Could not read key from ${keyFile}`);
+  const input = readFileArg(ctx, opt(rest, '-in'));
+  if ('err' in input) return fail(input.err);
+  if (rest.includes('-encrypt')) {
+    if (key.t === 'priv' && !rest.includes('-pubin')) {
+      // openssl derives the public half from a private key here too.
+    } else if (key.t === 'priv' && rest.includes('-pubin')) return fail(`Could not read public key from ${keyFile}`);
+    if (key.t === 'pub' && !rest.includes('-pubin')) return fail(`Could not read private key from ${keyFile}`);
+    return emit(ctx, opt(rest, '-out'), `RSAENC${b64(JSON.stringify({ id: key.id, d: b64(input.text) }))}`);
+  }
+  if (rest.includes('-decrypt')) {
+    if (key.t !== 'priv') return fail(`Could not read private key from ${keyFile}\n(Shifrni faqat MAXFIY kalit ochadi — ochiq kalit bilan ochib bo'lmaydi.)`);
+    if (!input.text.startsWith('RSAENC')) return fail('pkeyutl: Public Key operation error');
+    const body = JSON.parse(unb64(input.text.slice(6))) as { id: string; d: string };
+    if (body.id !== key.id) return fail('pkeyutl: Public Key operation error\n40F7E2B1C27F0000:error:02000079:rsa routines:RSA_padding_check_PKCS1_OAEP_mgf1:oaep decoding error');
+    return emit(ctx, opt(rest, '-out'), unb64(body.d));
+  }
+  return fail('pkeyutl: -encrypt yoki -decrypt bering');
+}

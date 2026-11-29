@@ -23,6 +23,9 @@ import { pySqli } from './pySqli';
 import { lxFiles, lxNavigation, lxPackages, lxRedirect, lxText, lxView } from './linuxPlanA';
 import { lxCron, lxPerms, lxProcs, lxSearch, lxSystem, lxUsers } from './linuxPlanB';
 import { lxBash, lxEncoding, lxFinal, lxNetwork, lxTransfer } from './linuxPlanC';
+import { ntBasics, ntDns, ntTcp } from './netPlanA';
+import { ntHttp, ntTls, ntTunnel } from './netPlanB';
+import { prAccess, prMail, prWindows } from './protoPlan';
 
 export interface LabGroup {
   id: string;
@@ -39,6 +42,12 @@ export const LAB_GROUPS: LabGroup[] = [
     title: "Linux: kurs rejasi bo'yicha (17 dars)",
     text: "O'quv markazi rejasining 1-modul Linux darslari: har darsga bitta lab, darsdagi har bir buyruq va termin amalda.",
     labs: [lxNavigation, lxFiles, lxView, lxPackages, lxRedirect, lxText, lxSearch, lxUsers, lxPerms, lxProcs, lxSystem, lxCron, lxNetwork, lxTransfer, lxEncoding, lxBash, lxFinal],
+  },
+  {
+    id: 'tarmoq-reja',
+    title: "Tarmoq va protokollar: kurs rejasi bo'yicha",
+    text: "O'quv markazi rejasining tarmoq darslari va asosiy protokollari: IP va subnet, TCP/UDP, DNS, HTTP, TLS, tunnellar, FTP/SSH/SMTP/SMB/SNMP/LDAP va boshqalar.",
+    labs: [ntBasics, ntTcp, ntDns, ntHttp, ntTls, ntTunnel, prAccess, prMail, prWindows],
   },
   {
     id: 'linux',

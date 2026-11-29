@@ -16,6 +16,36 @@ export interface LocalServers {
   http: Record<number, { dir: string; pid: number }>;
   /** port -> nc listener; `outFile` is where its stdout was redirected (absolute), if anywhere */
   nc: Record<number, { pid: number; outFile?: string }>;
+  /** port -> ssh forward: -L leads to host:port behind the bastion, -D is a SOCKS proxy into the bastion's network. */
+  fwd?: Record<number, Forward>;
+}
+
+export type Forward = { kind: 'L'; host: string; port: number; via: string; pid: number } | { kind: 'D'; via: string; pid: number };
+
+/** The live ssh forward on 127.0.0.1:PORT, if any (net.ts: curl to localhost and curl --socks5). */
+export function forwardAt(state: CmdCtx['state'], port: number): Forward | null {
+  const f = state.servers?.fwd?.[port];
+  return f && alive(state, f.pid) ? f : null;
+}
+
+/**
+ * ssh -L/-D started in the background (`ssh -f -N ...` or `... &`): opens 127.0.0.1:PORT and records where it leads.
+ * Returns the lines ssh prints, or an error.
+ */
+export function openForward(
+  ctx: CmdCtx,
+  spec: { kind: 'L'; host: string; port: number; via: string } | { kind: 'D'; via: string },
+  localPort: number,
+  cmd: string,
+): string | null {
+  if (portInUse(ctx.state, localPort)) return `bind [127.0.0.1]:${localPort}: Address already in use\nchannel_setup_fwd_listener_tcpip: cannot listen to port: ${localPort}`;
+  const pid = ctx.state.system.nextPid++;
+  ctx.state.system.sockets.push({ proto: 'tcp', local: `127.0.0.1:${localPort}`, pid });
+  ctx.state.system.procs.push({ pid, ppid: 1, user: ctx.user, cmd, cpu: 0, mem: 0.2, start: new Date(nowMs(ctx)).toISOString().slice(11, 16) });
+  const all = servers(ctx.state);
+  all.fwd ??= {};
+  all.fwd[localPort] = { ...spec, pid } as Forward;
+  return null;
 }
 
 export function servers(state: CmdCtx['state']): LocalServers {
@@ -53,6 +83,7 @@ export function stopServer(state: CmdCtx['state'], pid: number) {
   if (!s) return;
   for (const [port, h] of Object.entries(s.http)) if (h.pid === pid) delete s.http[Number(port)];
   for (const [port, l] of Object.entries(s.nc)) if (l.pid === pid) delete s.nc[Number(port)];
+  for (const [port, f] of Object.entries(s.fwd ?? {})) if (f.pid === pid) delete s.fwd![Number(port)];
   state.system.sockets = state.system.sockets.filter((x) => x.pid !== pid);
   state.system.procs = state.system.procs.filter((p) => p.pid !== pid);
 }

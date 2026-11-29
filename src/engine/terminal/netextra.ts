@@ -7,6 +7,7 @@
 import { fail, ok, type CmdCtx, type Command } from './shell';
 import { locate } from './commands';
 import { writeFile } from './files';
+import { openForward } from './serve';
 import { resolveHost } from './net';
 import { procName, sys } from './system';
 import { sha256Hex } from './text';
@@ -70,14 +71,16 @@ function reach(ctx: CmdCtx, host: string): { ok: true; name: string; files: Reco
 export const ssh: Command = (args, ctx) => {
   const forwards: string[] = [];
   let port = '22';
+  let detach = false;
   const rest: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
     if (a === '-L' || a === '-R' || a === '-D') forwards.push(`${a} ${args[++i] ?? ''}`);
     else if (a === '-p') port = args[++i] ?? '22';
     else if (a === '-i' || a === '-o' || a === '-l') i++;
-    else if (/^-[NTfvq]+$/.test(a)) continue;
-    else rest.push(a);
+    else if (/^-[NTfvq]+$/.test(a)) {
+      if (a.includes('f')) detach = true;
+    } else rest.push(a);
   }
   const [dest, ...remoteCmd] = rest;
   if (!dest) return fail('usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-B bind_interface] [-b bind_address]\n           [-c cipher_spec] [-D [bind_address:]port] [-E log_file] [-e escape_char]\n           [-L address] [-p port] [-R address] [-i identity_file] destination [command [argument ...]]', 255);
@@ -91,12 +94,33 @@ export const ssh: Command = (args, ctx) => {
     'Are you sure you want to continue connecting (yes/no/[fingerprint])? yes',
     `Warning: Permanently added '${t.host}' (ED25519) to the list of known hosts.`,
   ];
+  // A tunnel stays open only when ssh keeps running: -f (ssh goes to the background itself) or `ssh ... &`.
+  const keep = detach || !!ctx.state.background;
   for (const f of forwards) {
     const [flag, spec] = f.split(' ');
-    const parts = (spec ?? '').split(':');
-    if (flag === '-L') lines.push(`(Local forwarding: o'z kompyuteringizdagi localhost:${parts[0]} → ${t.host} orqali ${parts.slice(1).join(':')} ga boradi)`);
-    else if (flag === '-R') lines.push(`(Remote forwarding: ${t.host} dagi ${parts[0]}-port → sizning tomoningizdagi ${parts.slice(1).join(':')} ga boradi)`);
-    else lines.push(`(Dynamic forwarding: localhost:${parts[0]} — SOCKS proxy; proxychains orqali ${t.host} tarmog'iga chiqasiz)`);
+    const parts = (spec ?? '').split(':').filter((x, i, all) => !(all.length === 4 && i === 0 && /^(127\.0\.0\.1|localhost)$/.test(x)));
+    if (flag === '-L') {
+      lines.push(`(Local forwarding: o'z kompyuteringizdagi localhost:${parts[0]} → ${t.host} orqali ${parts.slice(1).join(':')} ga boradi)`);
+      if (keep && parts.length === 3) {
+        const problem = openForward(ctx, { kind: 'L', host: parts[1]!, port: Number(parts[2]), via: t.host }, Number(parts[0]), `ssh ${args.join(' ')}`);
+        if (problem) return fail(problem, 255);
+      }
+    } else if (flag === '-R') lines.push(`(Remote forwarding: ${t.host} dagi ${parts[0]}-port → sizning tomoningizdagi ${parts.slice(1).join(':')} ga boradi)`);
+    else {
+      lines.push(`(Dynamic forwarding: localhost:${parts[0]} — SOCKS proxy: curl --socks5 127.0.0.1:${parts[0]} ... yoki proxychains orqali ${t.host} tarmog'iga chiqasiz)`);
+      if (keep) {
+        const problem = openForward(ctx, { kind: 'D', via: t.host }, Number(parts[0]), `ssh ${args.join(' ')}`);
+        if (problem) return fail(problem, 255);
+      }
+    }
+  }
+  if (forwards.length) {
+    lines.push(
+      keep
+        ? "(Tunnel ochiq: ssh fonda ishlayapti. Ko'rish: ss -tln yoki ps aux | grep ssh; yopish: kill PID.)"
+        : "(Haqiqiy ssh -N bilan shu yerda tunnelni ochiq ushlab kutadi. Simulyatorda boshqa buyruq yozishingiz uchun -f qo'shing: ssh -f -N -L ...)",
+    );
+    return ok(lines.join('\n'));
   }
   lines.push(
     remoteCmd.length

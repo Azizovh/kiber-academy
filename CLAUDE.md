@@ -11,7 +11,7 @@ Specification: `docs/TZ.md`. Architecture: `docs/ARCHITECTURE.md`. Read both bef
 - In November 2026 the user asked that finished work be committed and pushed to `origin main`
   (`github.com/Azizovh/kiber-academy`) as it lands. End commit messages with the `Co-Authored-By` line your session specifies.
 
-## State (v1.27.0)
+## State (v1.28.0)
 
 Done: the whole platform, the full roadmap (foundation + 4 specialities + career), **full lessons for all six
 foundation stages** (`s0`–`s5`, 52 topics), **the whole SOC / Blue Team track** (`b1`–`b4`, 33 topics:
@@ -20,7 +20,7 @@ certification), **the Career stage** (`k1-karyera`, 8 topics, written for all tr
 track** (`a1`–`a4`, 28 topics) and **the whole Cloud track** (`c1`–`c4`, 24 topics: servers and networks, AWS,
 IAM, cloud network and data protection, monitoring, misconfigurations, CSPM, secrets, Docker, Kubernetes,
 Terraform, IaC scanning, cloud IR, zero trust, compliance, portfolio, certification). **Pentest is partial by
-decision** (19 topics written: all of `p1` (10) and `p4` (6), plus three `p2` topics — see "Content boundaries"). 53 labs (10–29 tasks each, last one a `challenge`; 17 follow the course plan's Linux lessons one to one; three are PowerShell on Windows, three traffic
+decision** (19 topics written: all of `p1` (10) and `p4` (6), plus three `p2` topics — see "Content boundaries"). 62 labs (10–29 tasks each, last one a `challenge`; 17 follow the course plan's Linux lessons one to one, 9 its network and protocol lessons; three are PowerShell on Windows, three traffic
 analysis, three Docker/Kubernetes, three Git/code security, two SIEM labs, three detection labs: Sigma with terminal + SIEM tabs, Zeek/Suricata, YARA, two SQL labs and four Python labs with terminal + code editor), 61 CTF challenges (Linux admin, Windows, traffic,
 containers, git, SOC logs, SIEM, SQL, Python, AppSec, Cloud included), glossary, interview bank (68 questions: general 12, Pentest 15, SOC 15, AppSec 14, Cloud 12). Final exams (v1.19–v1.20):
 one per track — Foundation, SOC, AppSec, Cloud and Pentest (written part only) — see "Exams".
@@ -185,8 +185,10 @@ lesson was rewritten without it. Practical consequences:
   skips template URLs, so check new task URLs by hand.
 - Phases done: bash control flow (v1.25), the missing commands (v1.26), one lab per Linux lesson (v1.27:
   `labs/linuxPlanA|B|C.ts`, ids `lx01-navigatsiya` … `lx17-yakuniy`, group `linux-reja`, linked first in each
-  `m1-linux-NN` lesson; `runs(line, cmd, ...flags)` in linuxPlanA.ts checks a command line, `-l` matches `-la`).
-  Remaining (user decisions, 2026-11-28): network/protocol labs; OSINT/recon labs; JS runtime and real PHP
+  `m1-linux-NN` lesson; `runs(line, cmd, ...flags)` in linuxPlanA.ts checks a command line, `-l` matches `-la`),
+  network and protocol labs (v1.28: `labs/netPlanA|B.ts` tr01–tr06 for m1-net-*, `labs/protoPlan.ts` pr01–pr03 for
+  the 15 m1-proto-* lessons grouped as remote access, mail+DNS, Windows/directory; group `tarmoq-reja`).
+  Remaining (user decisions, 2026-11-28): OSINT/recon labs; JS runtime and real PHP
   (WebAssembly) with code labs; glossary entries for every plan term. When a phase adds a lab, link it from the
   lesson and drop the lesson's `soon`.
 
@@ -246,6 +248,18 @@ the job's `> file` target); curl/wget to localhost read the served directory and
 them (a server counts only while its process row exists). curl has -X -d -H -b -c (Netscape jar) -v -u -A; a lab web page
 may be a function of `HttpRequest` (method, headers, body, cookies). Also `seq`, `tail -f` (last lines + a note), $PATH/
 $SHELL, `dig TYPE NAME`, `ls LINK-TO-DIR`, `file` on ELF, `fileWith()` (group, caps) and `dir(..., group)` in lab specs.
+v1.28: `services.ts` — the global `nmap` (states open/closed/filtered from `NetHost.ports`/`filtered`, `-sU` from `udp`,
+`-sV -sC -O -Pn -p- -oN`, `--script` prints `NetHost.nse["PORT/script"]` the way nmap does: first line after the name,
+block ends with `|_`; `-Pn` needed for hosts with `ping: false`; the analysis lab still has its own nmap), `ipcalc`,
+`smbclient -L/-N/-U/-c 'ls|get'`, `snmpwalk -v2c -c` (wrong community → Timeout), `ldapsearch -x -H -b -D -w FILTER
+ATTRS` (anonymous refused → result 50), `dialog()` — SMTP/POP3/IMAP/FTP/HTTP/Telnet answers to lines piped into `nc
+HOST PORT`, and `curl ftp://`. net.ts: DNS records (aaaa, cname — followed like a resolver, soa, `zone` with axfr and
+`recursion`), `dig @server`, `axfr`, `+trace`, `-t`; `host -t/-l`, `nslookup -type=`; internal hosts (`via: [bastion]`)
+time out unless reached through `curl -x`/`--socks5` or an `ssh -f -N -L/-D` forward (serve.ts `fwd`, ssh registers
+with -f or `&`); `HttpRequest.client` is the address the server sees; `curl -w '%{http_code}'`, `-o /dev/null`; `ip -6 a`.
+crypto.ts: `s_client -tls1|-tls1_1|-tls1_2|-tls1_3` against `tls.versions`, `-showcerts` with `tls.chain`, `-starttls`;
+`enc -aes-256-cbc -pbkdf2 -k` and `genpkey`/`pkey -pubout`/`pkeyutl -encrypt|-decrypt` with simulated file formats and
+real behaviour (wrong password or key fails). sed takes several commands separated by `;`.
 Also `files.ts` (ls/grep/find/cp/... with most real flags), `users.ts` (users, cron, apt, env, date, uname), `net.ts`
 (ip, ping, dig, nc, curl, wget on simulated hosts) and `docs.ts`: one entry per command with flag rows and examples,
 used by `help`, `man`, the /buyruqlar page and lab teaching notes. A lab task's `teach: ["cmd", "cmd FLAG"]` shows that
