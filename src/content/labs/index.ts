@@ -33,6 +33,7 @@ import { cdPhp } from './phpPlan';
 import { dtWeb } from './detectPlan';
 import { dtAd } from './detectAd';
 import { dtLinux } from './detectLinux';
+import { hsReport } from './reportPlan';
 
 export interface LabGroup {
   id: string;
@@ -61,6 +62,12 @@ export const LAB_GROUPS: LabGroup[] = [
     title: "Hujumlar izi: kurs rejasining 2–5-modullari",
     text: "Rejadagi veb, exploitation va Active Directory hujumlarini himoyachi tomonidan: loglar va SIEM'da izini topish, testerni hujumchidan ajratish, nima tuzatilishini aniqlash.",
     labs: [dtWeb, dtAd, dtLinux],
+  },
+  {
+    id: 'hisobot-reja',
+    title: "Metodologiya va hisobot: kurs rejasining 6-moduli",
+    text: "Test natijalarini mijozga topshiriladigan hisobotga aylantirish: ko'lam, takrorlar, CVSS darajalari, tavsiyalar, dalillar gigiyenasi.",
+    labs: [hsReport],
   },
   {
     id: 'osint-reja',

@@ -1084,11 +1084,13 @@ export const COURSE_PLAN: PlanModule[] = [
             id: 'm6-metod', title: 'A. Pentest metodologiyasi',
             terms: ['Nega metodologiya kerak', 'Scoping → recon → exploitation → post-exploitation → reporting', 'PTES', 'OWASP WSTG', 'Scope va rules of engagement', 'CVSS (ball va vektor)', 'Ustuvorlashtirish', 'Metodika bo\'yicha to\'liq tekshirish'],
             topics: ['pentest-metodologiyasi', 'qamrov-va-shartnoma', 'zaifliklar-cve-cvss'],
+            labs: ['hs01-hisobot'],
           }),
           lesson({
             id: 'm6-hisobot', title: 'B. Professional hisobot yozish',
             terms: ['Hisobot nega muhim', 'Tuzilishi: muqova, executive summary, texnik qism, ilovalar', 'Executive summary', 'Har zaiflik: tavsif, qadamlar, dalil', 'CVSS va risk darajasi', 'Remediation', 'Attack narrative', 'Til va uslub', 'Hisobot shabloni'],
             topics: ['pentest-hisobot'],
+            labs: ['hs01-hisobot'],
           }),
           lesson({
             id: 'm6-imtihon', title: 'C. Imtihon tayyorgarligi (eJPT, PNPT)',
@@ -1109,6 +1111,7 @@ export const COURSE_PLAN: PlanModule[] = [
             id: 'm6-capstone', title: 'Amaliyot va yakuniy loyiha (capstone)',
             terms: ['PTES/WSTG checklist bilan mashina', 'CVSS ball qo\'yish mashqi', 'Executive summary yozish', 'Vaqtli imtihon simulyatsiyasi', 'Mock interview', "Capstone: recon → exploit → lateral/priv esc → domen, hisobot va himoya"],
             topics: ['pentest-hisobot', 'mustaqil-mashinalar', 'pt-web-amaliyot'],
+            labs: ['hs01-hisobot'],
           }),
         ],
       },

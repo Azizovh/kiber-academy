@@ -99,6 +99,15 @@ app.whenReady().then(async () => {
   const l = await js(TEXT);
   result.dt03 = { port: l.includes(':31337'), kworkerd: l.includes('kworkerd') };
 
+  await openLab('hs01-hisobot');
+  result.hs01Editor = /hisobot\.md/.test(await js(TEXT));
+  await js(CLICK_TAB('Terminal'));
+  await sleep(500);
+  await js(TERM('cat scope.txt'));
+  await sleep(1500);
+  const h = await js(TEXT);
+  result.hs01 = { scope: h.includes('dev-old.qaydnoma.example.com'), task1Done: /2-topshiriq/.test(h) };
+
   result.consoleErrors = errors.slice(0, 15);
   console.log(JSON.stringify(result, null, 2));
   app.quit();

@@ -11,7 +11,7 @@ Specification: `docs/TZ.md`. Architecture: `docs/ARCHITECTURE.md`. Read both bef
 - In November 2026 the user asked that finished work be committed and pushed to `origin main`
   (`github.com/Azizovh/kiber-academy`) as it lands. End commit messages with the `Co-Authored-By` line your session specifies.
 
-## State (v1.33.0)
+## State (v1.34.0)
 
 Done: the whole platform, the full roadmap (foundation + 4 specialities + career), **full lessons for all six
 foundation stages** (`s0`–`s5`, 52 topics), **the whole SOC / Blue Team track** (`b1`–`b4`, 33 topics:
@@ -20,7 +20,7 @@ certification), **the Career stage** (`k1-karyera`, 8 topics, written for all tr
 track** (`a1`–`a4`, 28 topics) and **the whole Cloud track** (`c1`–`c4`, 24 topics: servers and networks, AWS,
 IAM, cloud network and data protection, monitoring, misconfigurations, CSPM, secrets, Docker, Kubernetes,
 Terraform, IaC scanning, cloud IR, zero trust, compliance, portfolio, certification). **Pentest is partial by
-decision** (19 topics written: all of `p1` (10) and `p4` (6), plus three `p2` topics — see "Content boundaries"). 75 labs (10–29 tasks each, last one a `challenge`; 3 for the plan's HTML/CSS, JavaScript and PHP lessons; 3 detection labs for its attack modules 2–5; 17 follow the course plan's Linux lessons one to one, 9 its network and protocol lessons, 7 its OSINT and recon lessons; three are PowerShell on Windows, three traffic
+decision** (19 topics written: all of `p1` (10) and `p4` (6), plus three `p2` topics — see "Content boundaries"). 76 labs (10–29 tasks each, last one a `challenge`; 3 for the plan's HTML/CSS, JavaScript and PHP lessons; 3 detection labs for its attack modules 2–5; 1 report lab for module 6; 17 follow the course plan's Linux lessons one to one, 9 its network and protocol lessons, 7 its OSINT and recon lessons; three are PowerShell on Windows, three traffic
 analysis, three Docker/Kubernetes, three Git/code security, two SIEM labs, three detection labs: Sigma with terminal + SIEM tabs, Zeek/Suricata, YARA, two SQL labs and four Python labs with terminal + code editor), 61 CTF challenges (Linux admin, Windows, traffic,
 containers, git, SOC logs, SIEM, SQL, Python, AppSec, Cloud included), glossary, interview bank (68 questions: general 12, Pentest 15, SOC 15, AppSec 14, Cloud 12). Final exams (v1.19–v1.20):
 one per track — Foundation, SOC, AppSec, Cloud and Pentest (written part only) — see "Exams".
@@ -201,6 +201,9 @@ lesson was rewritten without it. Practical consequences:
   198.51.100.50 vs attacker 203.0.113.99, spraying + IDOR in the audit log), `labs/detectAd.ts` dt02-ad-hujumlar (KQL
   `SecurityEvent`; real replication GUIDs for DCSync), `labs/detectLinux.ts` dt03-linux-iz (terminal triage of a
   compromised server). Logs hold only well-known test strings and traces, never working attack steps.
+  v1.34: `labs/reportPlan.ts` hs01-hisobot (group `hisobot-reja`, linked from m6-metod/hisobot/capstone): editor +
+  terminal, builds the PT-2026-07 report from raw notes; uses only the p4 lesson's computed CVSS scores.
+  Shell-quoted `node -e` patches once wrote `\b` as backspace bytes into a lab's regex: patch regexes with Edit.
   Glossary: 129 plan terms added 2026-11-29 under the "v1.31" comment in glossary.ts (551 in all; modules 2–6 as
   concepts with defences only). When a phase adds a lab, link it from the
   lesson and drop the lesson's `soon`.
