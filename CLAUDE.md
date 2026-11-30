@@ -58,6 +58,8 @@ npm test           # engine + content-integrity tests — run after every lesson
 npm run build      # typecheck + build; REQUIRED before the desktop shortcut shows new content
 npm run desktop    # open the built app in an Electron window
 node scripts/check-links.mjs   # check external resource links
+node_modules/electron/dist/electron.exe scripts/desktop-check.cjs   # after a build: drive dist/ in a hidden
+                               # Electron window (PHP lab, detection labs) and print JSON
 ```
 
 ## Adding a lesson
@@ -387,8 +389,8 @@ so every run builds a fresh one (~0.2 s), mirrors the lab's files in (python.ts 
 `php -d log_errors=0 -d html_errors=0 ...` and reports changed files. php-wasm ignores max_execution_time: the page
 terminates the worker after PHP_TIME_LIMIT (10 s) or on Ctrl+C and starts a new one. `php FILE|-r|-l|-f|-v`; `-S` and
 the interactive mode explain themselves. A lab lists `runtimes: ['php']`. Lab solve tests have a 30 s timeout because
-PHP checks run PHP. Checked in the dev server's browser (worker mode, endless loop stopped at 10 s); not yet checked in
-Electron.
+PHP checks run PHP. Checked in the browser and in Electron (2026-11-30: worker from file://, endless loop stopped at
+10 s, PHP usable again afterwards).
 
 **Python** (v1.18, worker since v1.21): Pyodide (CPython 3.14 in WebAssembly, ~13 MB) runs in a Web Worker
 (`runtime/python.worker.ts`); `runtime/python.ts` is the page-side facade, `runtime/pyCore.ts` the code next to Pyodide
