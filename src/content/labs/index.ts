@@ -28,6 +28,7 @@ import { ntHttp, ntTls, ntTunnel } from './netPlanB';
 import { prAccess, prMail, prWindows } from './protoPlan';
 import { osDomain, osMetadata, osPeople, osShodan } from './osintPlan';
 import { rkNotebook, rkScan, rkWeb } from './reconPlan';
+import { rkFinal } from './reconFinal';
 import { cdHtml, cdJs } from './codePlan';
 import { cdPhp } from './phpPlan';
 import { dtWeb } from './detectPlan';
@@ -73,7 +74,7 @@ export const LAB_GROUPS: LabGroup[] = [
     id: 'osint-reja',
     title: "OSINT va razvedka: kurs rejasi bo'yicha",
     text: "O'quv markazi rejasining OSINT va razvedka darslari: WHOIS, subdomenlar, qidiruv operatorlari, metama'lumot, Shodan, skanerlash, veb razvedka, fuzzing va razvedka daftari.",
-    labs: [osDomain, osPeople, osMetadata, osShodan, rkScan, rkWeb, rkNotebook],
+    labs: [osDomain, osPeople, osMetadata, osShodan, rkScan, rkWeb, rkNotebook, rkFinal],
   },
   {
     id: 'tarmoq-reja',

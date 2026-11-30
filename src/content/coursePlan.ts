@@ -314,6 +314,7 @@ export const COURSE_PLAN: PlanModule[] = [
             title: 'Kiberxavfsizlikka kirish',
             terms: ['Hujum turlari', 'Pentest bosqichlari', 'Etika va qonun', "Qo'shimcha: Python bilan oddiy razvedka skripti (subdomen yoki port tekshiruvchi)"],
             topics: ['kiberxavfsizlik-nima', 'hujum-turlari-va-malware', 'pentest-metodologiyasi', 'etika-va-qonun'],
+            labs: ['terminal-birinchi-qadam', 'python-vositalar'],
           }),
         ],
       },
@@ -725,6 +726,7 @@ export const COURSE_PLAN: PlanModule[] = [
             title: "To'liq razvedka mashinalari",
             terms: ['Ochiq portlar', 'Servis/versiya', 'Topilgan kataloglar', 'Hujum yuzasi', 'Keyingi qadam rejasi'],
             topics: ['pentest-metodologiyasi', 'nmap-skanerlash', 'web-razvedka'],
+            labs: ['rk04-mashinalar', 'rk01-skan', 'rk02-veb', 'rk03-daftar'],
             tasks: [
               thm('vulnversity', 'Vulnversity — Nmap + katalog fuzzing', true),
               thm('basicpentestingjt', 'Basic Pentesting — enumeration\'dan boshlanadi', true),
