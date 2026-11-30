@@ -30,6 +30,8 @@ import { osDomain, osMetadata, osPeople, osShodan } from './osintPlan';
 import { rkNotebook, rkScan, rkWeb } from './reconPlan';
 import { cdHtml, cdJs } from './codePlan';
 import { cdPhp } from './phpPlan';
+import { dtWeb } from './detectPlan';
+import { dtAd } from './detectAd';
 
 export interface LabGroup {
   id: string;
@@ -52,6 +54,12 @@ export const LAB_GROUPS: LabGroup[] = [
     title: "Dasturlash poydevori: kurs rejasi bo'yicha",
     text: "O'quv markazi rejasining 0-bosqichi: HTML va CSS, JavaScript (node) va PHP — kod o'qish va zaiflik qayerdan kelishini tushunish.",
     labs: [cdHtml, cdJs, cdPhp],
+  },
+  {
+    id: 'aniqlash-reja',
+    title: "Hujumlar izi: kurs rejasining 2–5-modullari",
+    text: "Rejadagi veb, exploitation va Active Directory hujumlarini himoyachi tomonidan: loglar va SIEM'da izini topish, testerni hujumchidan ajratish, nima tuzatilishini aniqlash.",
+    labs: [dtWeb, dtAd],
   },
   {
     id: 'osint-reja',
