@@ -140,7 +140,7 @@ export const dtLinux: Lab = {
   tasks: [
     {
       id: 'brute',
-      teach: ['grep', 'uniq -c'],
+      teach: ['grep', 'grep -o', 'grep -E', 'uniq -c'],
       text: "auth.log'dagi muvaffaqiyatsiz SSH urinishlarini (`Failed password`) manba IP bo'yicha sanang va ko'pidan kamiga tartiblang.",
       hint: '`grep "Failed password" /var/log/auth.log | grep -oE "from [0-9.]+" | sort | uniq -c | sort -rn`',
       solution: ['grep "Failed password" /var/log/auth.log | grep -oE "from [0-9.]+" | sort | uniq -c | sort -rn'],
@@ -180,7 +180,8 @@ export const dtLinux: Lab = {
       text: "Root huquqli hisoblar: `/etc/passwd` da UID (3-maydon) 0 bo'lgan hisoblarni chiqaring. Root'dan boshqasi bormi?",
       hint: "`awk -F: '$3 == 0 {print $1}' /etc/passwd` — auth.log'da uning yaratilishi ham bor: `grep useradd /var/log/auth.log`.",
       solution: ["awk -F: '$3 == 0 {print $1}' /etc/passwd"],
-      check: ({ line, output }) => line.includes('/etc/passwd') && output.split('\n').map((s) => s.trim()).includes(BACKDOOR_USER),
+      // Just the names (awk '{print $1}') or the whole lines (grep ':0:0:') — either shows the account.
+      check: ({ line, output }) => line.includes('/etc/passwd') && output.split('\n').some((s) => s.trim() === BACKDOOR_USER || s.startsWith(`${BACKDOOR_USER}:x:0:`)),
     },
     {
       id: 'suid',
@@ -211,7 +212,7 @@ export const dtLinux: Lab = {
       text: "Implant qaysi portni tinglayapti? Tinglayotgan TCP portlarni jarayon nomi bilan chiqaring.",
       hint: '`ss -tlnp`',
       solution: ['ss -tlnp'],
-      check: ({ line, output }) => runs(line, 'ss') && output.includes(`:${IMPLANT_PORT}`),
+      check: ({ line, output }) => (runs(line, 'ss') || runs(line, 'netstat')) && output.includes(`:${IMPLANT_PORT}`),
     },
     {
       id: 'ssh-key',

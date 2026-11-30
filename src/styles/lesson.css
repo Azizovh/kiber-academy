@@ -144,7 +144,8 @@
   position: absolute;
   top: 8px;
   right: 44px;
-  color: #5d6c82;
+  /* 4.5:1 on the code background (the old #5d6c82 measured 3.8:1 in the lab intro). */
+  color: #8494aa;
   font-family: var(--font-mono);
   font-size: 0.68rem;
   text-transform: uppercase;

@@ -31,6 +31,19 @@ export function nowMs(ctx: CmdCtx): number {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/** Bits of a symbolic mode such as u=s or o=w ("s" on u/g is the SUID/SGID bit). */
+function symbolicPerm(who: string, what: string): number {
+  const shift: Record<string, number> = { u: 6, g: 3, o: 0 };
+  let bits = 0;
+  for (const w of who === 'a' || who.includes('a') ? 'ugo' : who) {
+    for (const p of what) {
+      if (p === 's') bits |= w === 'u' ? 0o4000 : w === 'g' ? 0o2000 : 0;
+      else bits |= ({ r: 4, w: 2, x: 1 }[p as 'r'] ?? 0) << shift[w]!;
+    }
+  }
+  return bits;
+}
+
 function lsDate(ms: number): string {
   const d = new Date(ms);
   return `${MONTHS[d.getUTCMonth()]} ${String(d.getUTCDate()).padStart(2)} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
@@ -611,8 +624,11 @@ export const find: Command = (args, ctx) => {
         break;
       }
       case '-perm': {
-        const m = /^([-/]?)([0-7]{3,4})$/.exec(v());
-        if (!m) return fail('find: bu simulyatorda -perm faqat raqamli: -perm -4000 (SUID), -perm -0002 (hamma yoza oladi)');
+        const raw = v();
+        // GNU find also takes symbolic modes: -perm -u=s (SUID), -perm -g=s (SGID), -perm -o=w (anyone may write).
+        const sym = /^([-/]?)([ugoa]+)=([rwxs]+)$/.exec(raw);
+        const m = sym ? [raw, sym[1]!, symbolicPerm(sym[2]!, sym[3]!).toString(8)] : /^([-/]?)([0-7]{3,4})$/.exec(raw);
+        if (!m) return fail('find: bu simulyatorda -perm raqamli (-perm -4000, -perm -0002) yoki -perm -u=s / -g=s / -o=w');
         const want = parseInt(m[2]!, 8);
         tests.push((_l, n) => (m[1] === '-' ? (n.mode & want) === want : m[1] === '/' ? (n.mode & want) !== 0 : (n.mode & 0o7777) === want));
         break;

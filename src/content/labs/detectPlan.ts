@@ -293,14 +293,16 @@ export const dtWeb: Lab = {
       solution: [spl(`index=web clientip=${ATTACKER} uri_path=/api/qidiruv | table _time uri status bytes | sort - bytes`)],
       check: ({ siem }) => {
         const r = siem?.result;
-        return isSpl(siem) && !!r && !r.error && r.columns.includes('uri') && r.columns.includes('bytes') && column(r, 'uri')[0] === SQLI_OK_PATH && column(r, 'bytes')[0] === String(SQLI_OK_BYTES);
+        // A table (| table uri bytes) or the raw events sorted by size (| sort - bytes | head 1) both answer it.
+        const top = r?.rows[0];
+        return isSpl(siem) && !!top && !r!.error && String(top.uri) === SQLI_OK_PATH && String(top.bytes) === String(SQLI_OK_BYTES);
       },
     },
     {
       id: 'lfi-success',
       teach: ['spl:search *'],
       text: "Endi path traversal (`../`) urinishlari: hujumchining `uri` sida `..` bor so'rovlardan qaysilari 200 (muvaffaqiyatli) javob olgan? Ularning `uri` sini jadvalda chiqaring.",
-      hint: `\`index=web clientip=${ATTACKER} uri=*..* status=200 | table uri status\` — WAF ulardan birini to'xtatgan, birini esa faqat yozib qo'ygan. Birinchisi 403 bo'lishi kerak edi — status bilan tekshiring.`,
+      hint: `\`index=web clientip=${ATTACKER} uri=*..* status=200 | table uri status\` — \`/sahifa\` dagi urinishni WAF to'xtatgan (403), \`/api/export\` dagisini esa faqat yozib qo'ygan — shuning uchun u ilovaga yetib borgan.`,
       solution: [spl(`index=web clientip=${ATTACKER} uri=*..* status=200 | table uri status`)],
       check: ({ siem }) => isSpl(siem) && colIs(siem!.result, 'uri', WEB.web.filter((e) => e.clientip === ATTACKER && String(e.uri).includes('..') && e.status === 200).map((e) => String(e.uri))),
     },

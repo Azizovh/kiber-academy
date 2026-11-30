@@ -183,7 +183,7 @@ export const hsReport: Lab = {
       text: "Birlashtirilgan ro'yxat `notes/topilmalar.csv` da. Topilmalarni CVSS bali (3-ustun) bo'yicha kamayish tartibida chiqaring — hisobotda ham shu tartib bo'ladi.",
       hint: '`tail -n +2 notes/topilmalar.csv | sort -t, -k3 -rn`',
       solution: ['tail -n +2 notes/topilmalar.csv | sort -t, -k3 -rn'],
-      check: ({ line, output }) => /\bsort\b/.test(line) && output.split('\n').filter(Boolean).map((l) => l.split(',')[0]).join(' ') === SORTED.map((f) => f.id).join(' '),
+      check: ({ line, output }) => /\bsort\b/.test(line) && output.split('\n').filter((l) => l.startsWith('F-')).map((l) => l.split(',')[0]).join(' ') === SORTED.map((f) => f.id).join(' '),
     },
     {
       id: 'medium',

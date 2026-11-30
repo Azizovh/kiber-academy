@@ -19,7 +19,10 @@ function awkValue(token: string, fields: string[], nr: number, line: string): st
   if (t === '$0') return line;
   if (t === 'NR') return String(nr);
   if (t === 'NF') return String(fields.length - 1);
-  if (t === '$NF') return fields[fields.length - 1] ?? '';
+  if (t === '$NF' || t === '$(NF)') return fields[fields.length - 1] ?? '';
+  // $(NF-1): counting from the end — log lines often have a variable number of words before the field you want.
+  const fromEnd = /^\$\(NF\s*-\s*(\d+)\)$/.exec(t);
+  if (fromEnd) return fields[fields.length - 1 - Number(fromEnd[1])] ?? '';
   const field = /^\$(\d+)$/.exec(t);
   if (field) return Number(field[1]) === 0 ? line : fields[Number(field[1])] ?? '';
   const str = /^"(.*)"$/.exec(t);
