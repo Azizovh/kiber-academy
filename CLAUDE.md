@@ -496,7 +496,11 @@ files the way the editor would: `edit(path, content)` and `editFn(path, func, bo
   Logging and Alerting Failures, A10 Mishandling of Exceptional Conditions). The s5 lesson keeps a 2021 → 2025 mapping
   table; other lessons name a category's place in both editions. The site gives no release date — do not invent one.
 - No subject-matter expert has reviewed the lessons; the tests check structure, not facts.
-- Links were last checked at v1.20 (`node scripts/check-links.mjs`, which also reads lesson Markdown and skips
+- Links were last checked at v1.34 (2026-11-30): 199 links, 186 answer, the other 13 are the same bot checks and
+  unreachable hosts as at v1.20 (plus crt.sh's JSON API in a lesson code sample, which often answers 502). The course
+  plan's task URLs are templates the checker skips: the 33 non-TryHackMe ones answered (fetched by script); the 54
+  TryHackMe rooms were checked by title in the browser on 2026-11-28. Earlier notes (v1.20) follow:
+  (`node scripts/check-links.mjs`, which also reads lesson Markdown and skips
   example/simulated addresses, API endpoints and URL templates from code samples): every real link answers, HackNow
   included, or is behind a bot check (Cloudflare "Just a moment" on rhinosecuritylabs.com and abuseipdb.com;
   cloudflare.com/learning, securityheaders.com and linkedin.com open in a browser).
